@@ -6,6 +6,7 @@ import {
   getOAuthCapabilitiesStatus,
   initiateOAuthConnect,
 } from "@/lib/integrations/oauth";
+import { getBrowserCapabilitiesStatus } from "@/lib/integrations/browser";
 import { getDurableEngineStatus } from "@/lib/workflows/durable";
 
 const ConnectSchema = z.object({
@@ -15,10 +16,12 @@ const ConnectSchema = z.object({
 
 export async function GET() {
   try {
-    await requireUser();
+    const user = await requireUser();
     return NextResponse.json({
+      customerId: user.id,
       oauth: getOAuthCapabilitiesStatus(),
       durable: getDurableEngineStatus(),
+      browser: getBrowserCapabilitiesStatus(),
       apps: QUICK_CONNECT_APPS,
     });
   } catch {

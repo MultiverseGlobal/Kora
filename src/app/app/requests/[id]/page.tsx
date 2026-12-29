@@ -619,6 +619,53 @@ export default function RequestDetailPage({
               })}
             </div>
 
+            {request.deliverable.artifacts && request.deliverable.artifacts.length > 0 && (
+              <div className="mt-5 rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-slate-600">
+                  Verifiable Proof-of-Work Artifacts
+                </p>
+                <div className="mt-2.5 space-y-2">
+                  {request.deliverable.artifacts.map((art) => (
+                    <div
+                      key={art.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6E4DD] bg-white px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#111110]">
+                          {art.label}{" "}
+                          <span className="ml-1.5 font-mono text-[10px] uppercase text-slate-400">
+                            {art.kind} &middot; {art.backend}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-slate-600">{art.detail}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase ${
+                            art.status === "verified"
+                              ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : "border border-rose-200 bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {art.status}
+                        </span>
+                        {art.url && (
+                          <a
+                            href={art.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-[#111110] underline underline-offset-2"
+                          >
+                            Open &rarr;
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {request.deliverable.suggestions && request.deliverable.suggestions.length > 0 && (
               <div className="mt-5 rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-700">

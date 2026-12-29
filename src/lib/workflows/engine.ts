@@ -1,10 +1,13 @@
 import { completeJson, isAIConfigured } from "@/lib/ai/client";
+import { runBrowserExtract } from "@/lib/integrations/browser";
+import { executeOAuthAction } from "@/lib/integrations/oauth";
 import { dispatchWebhookAction } from "@/lib/integrations/webhook";
 import {
   CapabilityDefinition,
   ConnectionItem,
   ExecutionRun,
   OperatingRule,
+  ProofArtifact,
   RequestDeliverable,
   ServiceRequest,
   SpecialistAssignment,
@@ -30,37 +33,32 @@ interface AIVerificationOutput {
 }
 
 /**
- * Extracts URLs mentioned in a prompt and fetches public text snippets safely.
+ * Extracts URLs mentioned in a prompt using Browser Hands (Browserbase -> Steel.dev -> Public Fetch)
+ * and records verifiable proof artifacts.
  */
-async function fetchReferencedUrls(text: string): Promise<{ url: string; excerpt: string }[]> {
+async function fetchReferencedUrls(
+  text: string
+): Promise<{ url: string; excerpt: string; artifact: ProofArtifact }[]> {
   const matches = text.match(/https?:\/\/[^\s)]+/gi) ?? [];
   const unique = Array.from(new Set(matches)).slice(0, 3);
-  const results: { url: string; excerpt: string }[] = [];
+  const results: { url: string; excerpt: string; artifact: ProofArtifact }[] = [];
 
   for (const url of unique) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Kora-Research-Specialist/1.0" },
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        const html = await res.text();
-        const plain = html
-          .replace(/<script[\s\S]*?<\/script>/gi, " ")
-          .replace(/<style[\s\S]*?<\/style>/gi, " ")
-          .replace(/<[^>]+>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 1200);
-        results.push({ url, excerpt: plain });
-      }
-    } catch {
-      // Skip unreachable URLs without crashing workflow
-    } finally {
-      clearTimeout(timer);
-    }
+    const extracted = await runBrowserExtract(url);
+    results.push({
+      url,
+      excerpt: extracted.excerpt,
+      artifact: {
+        id: crypto.randomUUID(),
+        label: `Extracted ${url}`,
+        kind: extracted.backend === "public_fetch" ? "research" : "browser",
+        status: extracted.ok ? "verified" : "failed",
+        backend: extracted.backend,
+        detail: extracted.detail,
+        url: extracted.sessionUrl ?? url,
+        timestamp: new Date().toISOString(),
+      },
+    });
   }
   return results;
 }
@@ -91,6 +89,7 @@ export async function runWorkflowEngine({
 
   const assignments: SpecialistAssignment[] = [];
   const stepsLog: { step: string; detail: string; timestamp: string }[] = [];
+  const artifacts: ProofArtifact[] = [];
 
   // 1. Intake & Context Specialist
   assignments.push({
@@ -119,26 +118,92 @@ export async function runWorkflowEngine({
       : [];
 
   if (fetchedSources.length > 0) {
+    for (const src of fetchedSources) {
+      artifacts.push(src.artifact);
+    }
     assignments.push({
       assignmentId: crypto.randomUUID(),
       requestId: request.id,
       role: "research",
-      objective: "Fetch and extract live public web sources",
-      allowedTools: ["public_web_fetch"],
+      objective: "Fetch and extract live web sources via Browser Hands",
+      allowedTools: ["browser_extract", "public_web_fetch"],
       acceptanceCriteria: ["Sources fetched safely"],
       status: "completed",
       customerFriendlyUpdate: `Reviewed ${fetchedSources.length} live source(s) for accurate details.`,
-      evidence: fetchedSources.map((s) => s.url).join(", "),
+      evidence: fetchedSources.map((s) => `${s.url} (${s.artifact.backend})`).join(", "),
     });
     stepsLog.push({
-      step: "Live web research",
-      detail: `Fetched ${fetchedSources.length} referenced URL(s).`,
+      step: "Live web & browser extraction",
+      detail: `Extracted ${fetchedSources.length} referenced URL(s).`,
       timestamp: new Date().toISOString(),
     });
   }
 
-  // 3. Execution Specialist (Tools + AI Synthesis)
+  // 3. Execution Specialist (OAuth App Hands + Webhooks + AI Synthesis)
   const webhookResults: { provider: string; ok: boolean; detail: string }[] = [];
+  const oauthResults: { provider: string; backend: string; ok: boolean; detail: string }[] = [];
+
+  const activeOAuthConnections = connections.filter(
+    (c) => c.status === "connected" && !c.webhookUrl
+  );
+
+  if (activeOAuthConnections.length > 0 && isAIConfigured()) {
+    try {
+      const plan = await completeJson<{
+        actions: { provider: string; actionSlug: string; input: Record<string, unknown> }[];
+      }>({
+        systemPrompt: [
+          "You are Kora's OAuth Execution Planner.",
+          "Given the approved request and the customer's connected apps, decide if any external OAuth tool action should be executed right now.",
+          "Only propose actions for providers actually listed in connectedApps. Keep inputs concise and factual. If no external action is needed, return { actions: [] }.",
+          "Return valid JSON: { actions: [{ provider, actionSlug, input }] }",
+        ].join(" "),
+        userPrompt: JSON.stringify({
+          requestTitle: request.title,
+          rawPrompt: request.rawPrompt,
+          structuredContext: request.structuredContext,
+          connectedApps: activeOAuthConnections.map((c) => ({
+            provider: c.provider,
+            accountLabel: c.accountLabel,
+            allowedActions: c.allowedActions,
+          })),
+        }),
+      });
+
+      for (const act of (plan.actions ?? []).slice(0, 3)) {
+        const matchedConn = activeOAuthConnections.find(
+          (c) => c.provider.toLowerCase() === act.provider.toLowerCase()
+        );
+        if (!matchedConn) continue;
+
+        const execRes = await executeOAuthAction({
+          customerId: request.customerId,
+          provider: matchedConn.provider,
+          actionSlug: act.actionSlug,
+          input: act.input ?? {},
+          connection: matchedConn,
+        });
+        oauthResults.push({
+          provider: matchedConn.provider,
+          backend: execRes.backend,
+          ok: execRes.ok,
+          detail: execRes.detail,
+        });
+        artifacts.push({
+          id: crypto.randomUUID(),
+          label: `${matchedConn.provider}: ${act.actionSlug}`,
+          kind: "oauth",
+          status: execRes.ok ? "verified" : "failed",
+          backend: execRes.backend,
+          detail: execRes.detail,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    } catch {
+      // Do not fail entire workflow if optional OAuth planning throws
+    }
+  }
+
   if (capability.id === "cap_workflow_automation" && activeWebhooks.length > 0) {
     for (const conn of activeWebhooks) {
       const res = await dispatchWebhookAction(conn.webhookUrl!, "kora.workflow_executed", {
@@ -149,6 +214,15 @@ export async function runWorkflowEngine({
         operatingRules: activeRules,
       });
       webhookResults.push({ provider: conn.provider, ok: res.ok, detail: res.detail });
+      artifacts.push({
+        id: crypto.randomUUID(),
+        label: `Webhook: ${conn.provider}`,
+        kind: "webhook",
+        status: res.ok ? "verified" : "failed",
+        backend: "webhook",
+        detail: res.detail,
+        timestamp: new Date().toISOString(),
+      });
     }
     stepsLog.push({
       step: "Webhook workflow dispatch",
@@ -175,7 +249,8 @@ export async function runWorkflowEngine({
         rawPrompt: request.rawPrompt,
         structuredContext: request.structuredContext,
         operatingRules: activeRules,
-        fetchedSources,
+        fetchedSources: fetchedSources.map((s) => ({ url: s.url, excerpt: s.excerpt })),
+        oauthResults,
         webhookResults,
       }),
     });
@@ -185,6 +260,7 @@ export async function runWorkflowEngine({
       summary: aiOutput.summary,
       sections: aiOutput.sections ?? [],
       suggestions: aiOutput.suggestions ?? [],
+      artifacts,
       isSimulation: false,
       verifiedAt: new Date().toISOString(),
     };
@@ -219,6 +295,7 @@ export async function runWorkflowEngine({
       summary: allWebhooksOk
         ? `Dispatched structured payload to ${webhookResults.length} connected webhook(s) and confirmed HTTP 2xx.`
         : "One or more connected webhooks failed to respond cleanly.",
+      artifacts,
       isSimulation: false,
       suggestions: [
         "Add a Slack or CRM webhook in /app/connections to mirror approved events automatically.",
@@ -252,6 +329,7 @@ export async function runWorkflowEngine({
       title: `Lead & Enquiry System Ready: ${request.title}`,
       summary:
         "Your hosted enquiry intake form and approval-gated triage queue are active at /app/enquiries.",
+      artifacts,
       isSimulation: false,
       verifiedAt: new Date().toISOString(),
       sections: [

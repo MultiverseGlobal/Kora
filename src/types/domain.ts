@@ -254,11 +254,23 @@ export interface ExecutionRun {
   completedAt?: string;
 }
 
+export interface ProofArtifact {
+  id: string;
+  label: string;
+  kind: "oauth" | "webhook" | "browser" | "research" | "email";
+  status: "verified" | "failed" | "skipped";
+  backend: string;
+  detail: string;
+  url?: string;
+  timestamp: string;
+}
+
 export interface RequestDeliverable {
   title: string;
   summary: string;
   sections: { heading: string; body: string }[];
   suggestions?: string[];
+  artifacts?: ProofArtifact[];
   isSimulation: boolean;
   simulationNotice?: string;
   verifiedAt: string;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, PlugZap } from "lucide-react";
+import { Check, Copy, ExternalLink, PlugZap, Webhook } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { AuthorityLevel, ConnectionItem } from "@/types/domain";
 
@@ -14,6 +14,7 @@ interface QuickApp {
 }
 
 interface IntegrationStatus {
+  customerId?: string;
   oauth: {
     composioConfigured: boolean;
     nangoConfigured: boolean;
@@ -23,6 +24,12 @@ interface IntegrationStatus {
   durable: {
     inngestConfigured: boolean;
     triggerConfigured: boolean;
+    activePrimary: string;
+    fallbackChain: string[];
+  };
+  browser?: {
+    browserbaseConfigured: boolean;
+    steelConfigured: boolean;
     activePrimary: string;
     fallbackChain: string[];
   };
@@ -41,6 +48,9 @@ export default function ConnectionsPage() {
   const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
   const [connectingSlug, setConnectingSlug] = useState<string | null>(null);
+  const [copiedInbound, setCopiedInbound] = useState(false);
+  const [testingInbound, setTestingInbound] = useState(false);
+  const [inboundResult, setInboundResult] = useState<string | null>(null);
   const [provider, setProvider] = useState("");
   const [accountLabel, setAccountLabel] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -167,6 +177,11 @@ export default function ConnectionsPage() {
                 <span>
                   Jobs: {integrationStatus.durable.fallbackChain.join(" -> ")}
                 </span>
+                {integrationStatus.browser && (
+                  <span>
+                    Browser: {integrationStatus.browser.fallbackChain.join(" -> ")}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -204,6 +219,86 @@ export default function ConnectionsPage() {
                 </div>
               ))}
             </div>
+          </section>
+        )}
+
+        {/* Inbound Event Trigger URL (Autonomous Wake-Up) */}
+        {integrationStatus?.customerId && (
+          <section className="rounded-2xl border border-[#E6E4DD] bg-white p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#111110]">
+                  <Webhook className="h-4 w-4 text-emerald-600" />
+                  Inbound Event Trigger
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Send JSON events from Gmail, HubSpot, Slack, Zapier, or Make to wake{" "}
+                  {BRAND.mascot.name} up automatically and match active responsibilities.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = `${window.location.origin}/api/webhooks/inbound/${integrationStatus.customerId}`;
+                    await navigator.clipboard.writeText(url);
+                    setCopiedInbound(true);
+                    setTimeout(() => setCopiedInbound(false), 1800);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#111110]"
+                >
+                  {copiedInbound ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied URL
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" /> Copy Webhook URL
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={testingInbound}
+                  onClick={async () => {
+                    setTestingInbound(true);
+                    setInboundResult(null);
+                    try {
+                      const res = await fetch(
+                        `/api/webhooks/inbound/${integrationStatus.customerId}`,
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            source: "test_trigger",
+                            event: "lead.created",
+                            summary: "Sample inbound event from Connections test button.",
+                          }),
+                        }
+                      );
+                      const data = await res.json();
+                      setInboundResult(
+                        res.ok
+                          ? `Event accepted (Request ${data.requestId.slice(0, 8)}, engine: ${data.engine}).`
+                          : data.error ?? "Failed to send test event."
+                      );
+                    } finally {
+                      setTestingInbound(false);
+                    }
+                  }}
+                  className="cursor-pointer rounded-xl bg-[#111110] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {testingInbound ? "Sending..." : "Send Test Event"}
+                </button>
+              </div>
+            </div>
+            <p className="mt-3 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-2 font-mono text-xs text-slate-700 break-all">
+              POST {typeof window !== "undefined" ? window.location.origin : ""}/api/webhooks/inbound/
+              {integrationStatus.customerId}
+            </p>
+            {inboundResult && (
+              <p className="mt-2 font-mono text-xs text-emerald-700">{inboundResult}</p>
+            )}
           </section>
         )}
 

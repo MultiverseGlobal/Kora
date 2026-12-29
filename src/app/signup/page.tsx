@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRAND } from "@/config/brand";
+import { EmailInput } from "@/components/EmailInput";
 import { KoraCharacter } from "@/components/KoraCharacter";
 import { PasswordInput } from "@/components/PasswordInput";
 import { SocialAuthButtons } from "@/components/SocialAuthButtons";
@@ -100,13 +101,7 @@ export default function SignupPage() {
             <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
               Email
             </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-[#141413]/20 bg-[#F8F7F4] px-3 py-2 text-sm focus:border-[#1B4332] focus:bg-white focus:outline-none"
-            />
+            <EmailInput value={email} onChange={setEmail} />
           </div>
           <div>
             <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">

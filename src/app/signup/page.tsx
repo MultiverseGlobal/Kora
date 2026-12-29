@@ -14,6 +14,7 @@ export default function SignupPage() {
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [privacyMode, setPrivacyMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -51,10 +52,17 @@ export default function SignupPage() {
           &larr; {BRAND.companyName}
         </Link>
         <div className="mt-4 flex items-center gap-3.5">
-          <KoraCharacter state="onboarding" size={58} />
+          <KoraCharacter
+            event={privacyMode ? "sensitive_field_focused" : "user_session_started"}
+            size={58}
+          />
           <div>
             <h1 className="font-display text-2xl font-bold text-[#111110]">Create account</h1>
-            <p className="text-xs text-slate-500">Takes 15 seconds to get started.</p>
+            <p className="text-xs text-slate-500">
+              {privacyMode
+                ? "Eyes covered—your password stays private."
+                : "Takes 15 seconds to get started."}
+            </p>
           </div>
         </div>
 
@@ -107,6 +115,7 @@ export default function SignupPage() {
             <PasswordInput
               value={password}
               onChange={setPassword}
+              onFocusChange={setPrivacyMode}
               minLength={6}
               placeholder="At least 6 characters"
               autoComplete="new-password"

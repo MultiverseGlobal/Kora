@@ -3,24 +3,38 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { MascotState } from "@/config/brand";
+import {
+  KoraAppEvent,
+  KoraExpression,
+  KoraGesture,
+  KoraVisibilityMode,
+  resolveKoraBehaviour,
+} from "@/lib/kora/behaviour-engine";
 
 interface KoraCharacterProps {
   state?: MascotState;
+  event?: KoraAppEvent;
+  expression?: KoraExpression;
+  gesture?: KoraGesture;
+  visibilityMode?: KoraVisibilityMode;
   size?: number;
   trackCursor?: boolean;
   onPoke?: () => void;
 }
 
 /**
- * Living Kora mascot character:
- * - Subtle idle breathing float
- * - Natural periodic eye blinking
- * - Cursor-tracking pupils
- * - Interactive paw wave & cheeky reaction on click
+ * Living Kora mascot rig:
+ * - Driven by the deterministic Contextual Behaviour Engine
+ * - Supports 9 expressions, 12 gestures, and 5 visibility modes
+ * - Enforces Discreet Privacy Pose (cover_eyes, no peeking) on sensitive fields
  * - Strictly respects prefers-reduced-motion
  */
 export function KoraCharacter({
   state = "discovery",
+  event,
+  expression,
+  gesture,
+  visibilityMode,
   size = 96,
   trackCursor = true,
   onPoke,
@@ -31,19 +45,38 @@ export function KoraCharacter({
   const [waving, setWaving] = useState(false);
   const [blinking, setBlinking] = useState(false);
 
-  // Natural periodic blink
+  const behaviour = resolveKoraBehaviour({
+    event,
+    state,
+    overrideExpression: expression,
+    overrideGesture: gesture,
+    overrideVisibility: visibilityMode,
+  });
+
+  const isDiscreet =
+    behaviour.baseState === "discreet" ||
+    behaviour.gesture === "cover_eyes" ||
+    behaviour.gesture === "turn_away";
+
+  const shouldTrack =
+    trackCursor && behaviour.allowCursorTracking && !isDiscreet && !prefersReducedMotion;
+
+  // Natural periodic blink (disabled in discreet cover-eyes mode)
   useEffect(() => {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || isDiscreet) return;
     const interval = setInterval(() => {
       setBlinking(true);
       setTimeout(() => setBlinking(false), 140);
     }, 4200);
     return () => clearInterval(interval);
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, isDiscreet]);
 
   // Cursor-tracking pupils
   useEffect(() => {
-    if (!trackCursor || prefersReducedMotion) return;
+    if (!shouldTrack) {
+      setPupilOffset({ x: 0, y: 0 });
+      return;
+    }
 
     function handleMouseMove(e: MouseEvent) {
       const el = containerRef.current;
@@ -64,48 +97,69 @@ export function KoraCharacter({
 
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [trackCursor, prefersReducedMotion]);
+  }, [shouldTrack]);
+
+  if (behaviour.visibilityMode === "hidden") {
+    return null;
+  }
 
   const bodyFill =
-    state === "escalated"
-      ? "#FDE68A"
-      : state === "unsupported" || state === "failed"
-      ? "#FECDD3"
+    behaviour.baseState === "concerned"
+      ? state === "escalated"
+        ? "#FDE68A"
+        : "#FECDD3"
+      : behaviour.baseState === "discreet"
+      ? "#A7F3D0"
       : "#6EE7B7";
 
   const bodyShade =
-    state === "escalated"
-      ? "#F59E0B"
-      : state === "unsupported" || state === "failed"
-      ? "#FB7185"
+    behaviour.baseState === "concerned"
+      ? state === "escalated"
+        ? "#F59E0B"
+        : "#FB7185"
       : "#10B981";
+
+  const headTilt =
+    prefersReducedMotion
+      ? 0
+      : behaviour.gesture === "head_tilt"
+      ? -6
+      : behaviour.gesture === "celebrate"
+      ? 3
+      : 0;
+
+  const isWaveActive = waving || behaviour.gesture === "wave" || behaviour.gesture === "celebrate";
 
   return (
     <motion.button
       ref={containerRef}
       type="button"
       onClick={() => {
+        if (isDiscreet) return;
         setWaving(true);
         setTimeout(() => setWaving(false), 650);
         onPoke?.();
       }}
       animate={
         prefersReducedMotion
-          ? undefined
+          ? { rotate: 0 }
+          : isDiscreet
+          ? { y: 0, rotate: 0 }
           : {
-              y: [0, -2.5, 0],
+              y: behaviour.baseState === "celebrating" ? [0, -5, 0] : [0, -2.5, 0],
+              rotate: headTilt,
             }
       }
       transition={{
-        duration: 3.2,
-        repeat: Infinity,
+        duration: behaviour.baseState === "celebrating" ? 1.4 : 3.2,
+        repeat: isDiscreet ? 0 : Infinity,
         ease: "easeInOut",
       }}
-      whileHover={prefersReducedMotion ? undefined : { scale: 1.07, y: -3 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+      whileHover={prefersReducedMotion || isDiscreet ? undefined : { scale: 1.07, y: -3 }}
+      whileTap={prefersReducedMotion || isDiscreet ? undefined : { scale: 0.94 }}
       style={{ width: size, height: size }}
       className="group relative inline-flex shrink-0 cursor-pointer items-center justify-center focus:outline-none"
-      aria-label="Kora mascot"
+      aria-label={isDiscreet ? "Kora mascot (privacy mode: eyes covered)" : "Kora mascot"}
     >
       <svg
         viewBox="0 0 120 120"
@@ -164,21 +218,17 @@ export function KoraCharacter({
           fillOpacity="0.6"
         />
 
-        {/* Eyes (with natural blink) */}
-        {blinking ? (
+        {/* Eyes Layer (Hidden behind paws in cover_eyes / discreet privacy mode) */}
+        {isDiscreet ? (
           <>
-            <path
-              d="M35 56H53"
-              stroke="#111110"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M67 56H85"
-              stroke="#111110"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
+            {/* Closed respectful eye lines underneath paws */}
+            <path d="M35 56H53" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+            <path d="M67 56H85" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          </>
+        ) : blinking ? (
+          <>
+            <path d="M35 56H53" stroke="#111110" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M67 56H85" stroke="#111110" strokeWidth="3.2" strokeLinecap="round" />
           </>
         ) : (
           <>
@@ -186,7 +236,7 @@ export function KoraCharacter({
             <motion.circle
               cx={44 + pupilOffset.x}
               cy={56 + pupilOffset.y}
-              r={state === "completed" ? 4.8 : 4.2}
+              r={behaviour.expression === "happy" ? 4.8 : 4.2}
               fill="#111110"
             />
             <circle
@@ -200,7 +250,9 @@ export function KoraCharacter({
             <motion.circle
               cx={76 + pupilOffset.x}
               cy={56 + pupilOffset.y}
-              r={state === "clarifying" || state === "proposed" ? 5 : 4.2}
+              r={
+                behaviour.expression === "curious" || behaviour.expression === "playful" ? 5 : 4.2
+              }
               fill="#111110"
             />
             <circle
@@ -212,8 +264,8 @@ export function KoraCharacter({
           </>
         )}
 
-        {/* Cheeky Eyebrow */}
-        {(state === "clarifying" || state === "proposed") && (
+        {/* Expression Eyebrows */}
+        {!isDiscreet && (behaviour.expression === "curious" || behaviour.expression === "playful") && (
           <path
             d="M68 41C73 38 79 38 84 41"
             stroke="#111110"
@@ -221,24 +273,40 @@ export function KoraCharacter({
             strokeLinecap="round"
           />
         )}
+        {!isDiscreet && behaviour.expression === "focused" && (
+          <>
+            <path d="M36 42L51 44" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+            <path d="M84 42L69 44" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          </>
+        )}
+        {!isDiscreet && behaviour.expression === "concerned" && (
+          <>
+            <path d="M36 44L50 41" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+            <path d="M84 44L70 41" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          </>
+        )}
 
         {/* Mouth Expressions */}
-        {state === "completed" ? (
+        {isDiscreet ? (
+          <path d="M55 75H65" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+        ) : behaviour.expression === "happy" || behaviour.expression === "playful" ? (
           <path
             d="M49 74C53 81 67 81 71 74"
             stroke="#111110"
             strokeWidth="3.2"
             strokeLinecap="round"
           />
-        ) : state === "escalated" || state === "failed" || state === "unsupported" ? (
+        ) : behaviour.expression === "concerned" ? (
           <path
             d="M51 78C55 74 65 74 69 78"
             stroke="#111110"
             strokeWidth="3.2"
             strokeLinecap="round"
           />
-        ) : state === "clarifying" ? (
+        ) : behaviour.expression === "curious" || behaviour.expression === "surprised" ? (
           <circle cx="60" cy="76" r="3.5" fill="#111110" />
+        ) : behaviour.expression === "thoughtful" || behaviour.expression === "focused" ? (
+          <path d="M53 75H67" stroke="#111110" strokeWidth="3.2" strokeLinecap="round" />
         ) : (
           <path
             d="M51 74C55 78.5 65 78.5 69 74"
@@ -248,25 +316,56 @@ export function KoraCharacter({
           />
         )}
 
-        {/* Interactive Waving Paw */}
-        <motion.g
-          animate={
-            waving && !prefersReducedMotion
-              ? { rotate: [0, -22, 16, -14, 0] }
-              : { rotate: 0 }
-          }
-          transition={{ duration: 0.6 }}
-          style={{ originX: "96px", originY: "70px" }}
-        >
-          <circle
-            cx="100"
-            cy="68"
-            r="8.5"
-            fill={bodyFill}
-            stroke="#111110"
-            strokeWidth="3.2"
-          />
-        </motion.g>
+        {/* Limbs / Paws: Cover Eyes in Privacy Mode vs. Interactive Wave/Rest */}
+        {isDiscreet ? (
+          <motion.g
+            initial={prefersReducedMotion ? false : { y: 14, opacity: 0.9 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.22 }}
+          >
+            {/* Left paw covering left eye */}
+            <rect
+              x="31"
+              y="45"
+              width="24"
+              height="18"
+              rx="9"
+              fill={bodyFill}
+              stroke="#111110"
+              strokeWidth="3.2"
+            />
+            {/* Right paw covering right eye */}
+            <rect
+              x="65"
+              y="45"
+              width="24"
+              height="18"
+              rx="9"
+              fill={bodyFill}
+              stroke="#111110"
+              strokeWidth="3.2"
+            />
+          </motion.g>
+        ) : (
+          <motion.g
+            animate={
+              isWaveActive && !prefersReducedMotion
+                ? { rotate: [0, -22, 16, -14, 0] }
+                : { rotate: 0 }
+            }
+            transition={{ duration: 0.6 }}
+            style={{ originX: "96px", originY: "70px" }}
+          >
+            <circle
+              cx="100"
+              cy="68"
+              r="8.5"
+              fill={bodyFill}
+              stroke="#111110"
+              strokeWidth="3.2"
+            />
+          </motion.g>
+        )}
       </svg>
     </motion.button>
   );

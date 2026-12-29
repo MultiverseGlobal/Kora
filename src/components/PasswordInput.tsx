@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 interface PasswordInputProps {
   value: string;
   onChange: (value: string) => void;
+  onFocusChange?: (focused: boolean) => void;
   placeholder?: string;
   required?: boolean;
   minLength?: number;
@@ -15,6 +16,7 @@ interface PasswordInputProps {
 export function PasswordInput({
   value,
   onChange,
+  onFocusChange,
   placeholder = "••••••••",
   required = true,
   minLength,
@@ -31,6 +33,8 @@ export function PasswordInput({
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={() => onFocusChange?.(false)}
         placeholder={placeholder}
         className="w-full rounded-md border border-[#141413]/20 bg-[#F8F7F4] py-2 pl-3 pr-10 text-sm text-[#141413] focus:border-[#1B4332] focus:bg-white focus:outline-none"
       />

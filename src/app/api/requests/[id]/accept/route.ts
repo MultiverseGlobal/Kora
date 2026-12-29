@@ -7,6 +7,7 @@ import {
   getRequestBundle,
   recordAuditLog,
   saveEscalation,
+  saveOperatingRule,
   saveRequest,
 } from "@/lib/store/repository";
 
@@ -88,7 +89,15 @@ export async function POST(
       id: crypto.randomUUID(),
       requestId: id,
       senderType: "customer",
-      content: `Correction requested: ${notes}`,
+      content: `Requested correction: ${notes}`,
+      createdAt: now,
+    });
+    await saveOperatingRule({
+      id: crypto.randomUUID(),
+      customerId: bundle.request.customerId,
+      category: "general",
+      ruleText: `Quality preference learned from delivery feedback: ${notes.slice(0, 240)}`,
+      active: true,
       createdAt: now,
     });
 

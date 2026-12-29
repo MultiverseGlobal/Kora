@@ -30,15 +30,14 @@ export async function GET(request: Request) {
     id: data.user.id,
     email,
     fullName,
+    onboardingCompleted: true,
+    defaultAuthorityLevel: "ask_before_acting",
     role: founderEmail && email.toLowerCase() === founderEmail ? "founder" : "customer",
     createdAt: new Date().toISOString(),
   });
 
   if (profile.role === "founder") {
     return NextResponse.redirect(`${origin}/founder`);
-  }
-  if (!profile.onboardingCompleted) {
-    return NextResponse.redirect(`${origin}/onboarding`);
   }
   return NextResponse.redirect(`${origin}${next.startsWith("/") ? next : "/app"}`);
 }

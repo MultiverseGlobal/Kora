@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Lock, MessageSquarePlus, X } from "lucide-react";
+import { Check, Copy, Lock, MessageSquarePlus, PlugZap, Repeat, X } from "lucide-react";
 import { MascotState } from "@/config/brand";
 import { MascotGuide } from "@/components/MascotGuide";
 import { ApprovalSeal } from "@/components/ApprovalSeal";
@@ -67,6 +67,9 @@ export default function RequestDetailPage({
   const [tweakTarget, setTweakTarget] = useState<string | null>(null);
   const [tweakNote, setTweakNote] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [recurringCreated, setRecurringCreated] = useState(false);
+  const [jitConnecting, setJitConnecting] = useState<string | null>(null);
+  const [jitNotice, setJitNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -259,9 +262,12 @@ export default function RequestDetailPage({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
-                CAT-{request.capabilityCategory ?? "?"} &middot;{" "}
-                {capability?.name ?? "Unassigned"} &middot;{" "}
-                {request.engagementType ?? (request.serviceMode === "ongoing" ? "responsibility" : "task")}
+                {request.capabilityCategory === "B"
+                  ? "Team-assisted service"
+                  : request.capabilityCategory === "C"
+                  ? "Outside current capabilities"
+                  : "Handled by Kora"}{" "}
+                &middot; {capability?.name ?? "Custom service"}
               </p>
               <h1 className="mt-2 font-display text-3xl font-bold text-[#111110]">
                 {request.title}
@@ -365,12 +371,11 @@ export default function RequestDetailPage({
                   <ApprovalSeal label="Approved" />
                 ) : (
                   <span className="rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-0.5 text-[#111110]">
-                    Approval: {proposal.approvalStatus}
+                    {proposal.approvalStatus === "pending"
+                      ? "Waiting for your approval"
+                      : proposal.approvalStatus.replace(/_/g, " ")}
                   </span>
                 )}
-                <span className="rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-0.5 text-[#111110]">
-                  Payment: {proposal.paymentStatus}
-                </span>
               </div>
             </div>
 
@@ -470,6 +475,63 @@ export default function RequestDetailPage({
 
             {proposal.approvalStatus === "pending" && (
               <div className="mt-5 space-y-3">
+                {/* Just-in-time Connection prompt only when the task mentions an external app */}
+                {(() => {
+                  const text = `${request.rawPrompt} ${proposal.requiredPermissions.join(" ")}`.toLowerCase();
+                  const appMatches = [
+                    { slug: "gmail", label: "Gmail", re: /gmail|email|inbox/ },
+                    { slug: "slack", label: "Slack", re: /slack/ },
+                    { slug: "googlecalendar", label: "Google Calendar", re: /calendar|meeting|booking/ },
+                    { slug: "googlesheets", label: "Google Sheets", re: /sheet|spreadsheet/ },
+                    { slug: "hubspot", label: "HubSpot", re: /hubspot|crm/ },
+                    { slug: "notion", label: "Notion", re: /notion/ },
+                  ].filter((a) => a.re.test(text));
+                  if (appMatches.length === 0) return null;
+                  return (
+                    <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
+                      <p className="text-xs font-medium text-[#111110]">
+                        Optional: connect your app so Kora can act directly instead of drafting only
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {appMatches.slice(0, 3).map((app) => (
+                          <button
+                            key={app.slug}
+                            type="button"
+                            disabled={jitConnecting === app.slug}
+                            onClick={async () => {
+                              setJitConnecting(app.slug);
+                              setJitNotice(null);
+                              try {
+                                const res = await fetch("/api/connections/oauth", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    appSlug: app.slug,
+                                    redirectUrl: window.location.href,
+                                  }),
+                                });
+                                const d = await res.json();
+                                if (res.ok && d.connectUrl) {
+                                  window.location.href = d.connectUrl;
+                                  return;
+                                }
+                                setJitNotice(d.error ?? `Could not connect ${app.label} right now.`);
+                              } finally {
+                                setJitConnecting(null);
+                              }
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-white px-3 py-1 text-xs font-medium text-[#111110] hover:border-[#111110]"
+                          >
+                            <PlugZap className="h-3 w-3 text-emerald-600" />
+                            {jitConnecting === app.slug ? "Connecting..." : `Connect ${app.label}`}
+                          </button>
+                        ))}
+                      </div>
+                      {jitNotice && <p className="mt-2 text-[11px] text-amber-800">{jitNotice}</p>}
+                    </div>
+                  );
+                })()}
+
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => handleApproval("approve")}
@@ -697,10 +759,10 @@ export default function RequestDetailPage({
 
             {request.status === "completed" && (
               <div className="mt-6 border-t border-[#E6E4DD] pt-5">
-                {request.acceptanceStatus === "accepted" ? (
-                  <ApprovalSeal label="Delivery Accepted" />
-                ) : (
-                  <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {request.acceptanceStatus === "accepted" ? (
+                    <ApprovalSeal label="Delivery Accepted" />
+                  ) : (
                     <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="button"
@@ -720,26 +782,64 @@ export default function RequestDetailPage({
                         Request Correction
                       </button>
                     </div>
+                  )}
 
-                    {showCorrectionInput && (
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={correctionNotes}
-                          onChange={(e) => setCorrectionNotes(e.target.value)}
-                          placeholder="Tell us what needs to be fixed or adjusted..."
-                          className="flex-1 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] px-3.5 py-2 text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleDeliveryDecision("request_correction")}
-                          disabled={busy || !correctionNotes.trim()}
-                          className="cursor-pointer rounded-xl bg-[#111110] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                        >
-                          Submit
-                        </button>
-                      </div>
-                    )}
+                  {recurringCreated ? (
+                    <Link
+                      href="/app/responsibilities"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 underline underline-offset-4"
+                    >
+                      <Repeat className="h-3.5 w-3.5" />
+                      Scheduled weekly — view ongoing &rarr;
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          const res = await fetch("/api/responsibilities", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              title: request.title,
+                              scope: proposal?.scopeSummary ?? request.rawPrompt.slice(0, 300),
+                              schedule: "Weekly (Mondays 9:00 AM)",
+                              permissions: proposal?.requiredPermissions ?? ["Check with me first"],
+                              expectedOutcomes: request.deliverable?.summary ?? "Verified weekly delivery",
+                            }),
+                          });
+                          if (res.ok) setRecurringCreated(true);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#D8D5CC] bg-[#F9F8F5] px-4 py-2 text-xs font-medium text-[#111110] hover:border-[#111110]"
+                    >
+                      <Repeat className="h-3.5 w-3.5 text-emerald-600" />
+                      Run this for me weekly &rarr;
+                    </button>
+                  )}
+                </div>
+
+                {request.acceptanceStatus !== "accepted" && showCorrectionInput && (
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      type="text"
+                      value={correctionNotes}
+                      onChange={(e) => setCorrectionNotes(e.target.value)}
+                      placeholder="Tell us what needs to be fixed or adjusted..."
+                      className="flex-1 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] px-3.5 py-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleDeliveryDecision("request_correction")}
+                      disabled={busy || !correctionNotes.trim()}
+                      className="cursor-pointer rounded-xl bg-[#111110] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                    >
+                      Submit
+                    </button>
                   </div>
                 )}
               </div>

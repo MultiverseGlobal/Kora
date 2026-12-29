@@ -15,6 +15,7 @@ import {
   recordAuditLog,
   saveEscalation,
   saveExecutionRun,
+  saveOperatingRule,
   saveProposal,
   saveRequest,
 } from "@/lib/store/repository";
@@ -73,6 +74,14 @@ export async function POST(
         label: "Changes requested on proposal",
         detail: notes,
         actor: user.email,
+      });
+      await saveOperatingRule({
+        id: crypto.randomUUID(),
+        customerId: bundle.request.customerId,
+        category: "general",
+        ruleText: `Preference learned from proposal tweak: ${notes.slice(0, 240)}`,
+        active: true,
+        createdAt: now,
       });
       await recordAuditLog({
         actorId: user.id,

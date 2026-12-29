@@ -39,7 +39,12 @@ export async function POST(req: Request) {
         email,
         password: effectivePassword,
         email_confirm: true,
-        user_metadata: { full_name: fullName, company_name: companyName },
+        user_metadata: {
+          full_name: fullName,
+          company_name: companyName,
+          default_authority_level: "ask_before_acting",
+          onboarding_completed: true,
+        },
       });
 
       if (createErr || !created.user) {
@@ -95,6 +100,8 @@ export async function POST(req: Request) {
     email,
     fullName,
     companyName,
+    defaultAuthorityLevel: "ask_before_acting",
+    onboardingCompleted: true,
     role: "customer",
     createdAt: new Date().toISOString(),
   });

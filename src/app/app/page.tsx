@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Clock, Dices, Eye, Paperclip, ShieldCheck, Repeat } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Dices, Eye, Globe, Paperclip, ShieldCheck, Repeat, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
@@ -89,26 +89,36 @@ export default function CustomerWorkspacePage() {
   const [checkFirst, setCheckFirst] = useState(true);
   const [isOngoing, setIsOngoing] = useState(false);
   const [pokeIndex, setPokeIndex] = useState<number | null>(null);
+  const [autoSetupInput, setAutoSetupInput] = useState("");
+  const [autoSetupBusy, setAutoSetupBusy] = useState(false);
+  const [autoSetupDone, setAutoSetupDone] = useState<string | null>(null);
+  const [showAutoSetup, setShowAutoSetup] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function loadData() {
-    const [reqRes, enqRes, respRes] = await Promise.all([
+    const [reqRes, enqRes, respRes, memRes] = await Promise.all([
       fetch("/api/requests"),
       fetch("/api/enquiries"),
       fetch("/api/responsibilities"),
+      fetch("/api/memory"),
     ]);
     if (reqRes.status === 401) {
       router.push("/login");
       return;
     }
-    const [reqData, enqData, respData] = await Promise.all([
+    const [reqData, enqData, respData, memData] = await Promise.all([
       reqRes.json(),
       enqRes.ok ? enqRes.json() : { enquiries: [] },
       respRes.ok ? respRes.json() : { responsibilities: [] },
+      memRes.ok ? memRes.json() : { rules: [] },
     ]);
     setRequests(reqData.requests ?? []);
     setEnquiries(enqData.enquiries ?? []);
     setResponsibilities(respData.responsibilities ?? []);
+    const hasRules = (memData.rules ?? []).length > 0;
+    const dismissed =
+      typeof window !== "undefined" && window.localStorage.getItem("kora_hide_autosetup") === "1";
+    setShowAutoSetup(!hasRules && !dismissed);
     setLoading(false);
   }
 
@@ -245,6 +255,74 @@ export default function CustomerWorkspacePage() {
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
             {error}
+          </div>
+        )}
+
+        {showAutoSetup && (
+          <div className="rounded-2xl border border-[#E6E4DD] bg-[#F4F2EC]/80 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#111110]">
+                <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                <span>Skip setup — let {BRAND.mascot.name} learn your business in 5 seconds</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss quick setup"
+                onClick={() => {
+                  setShowAutoSetup(false);
+                  window.localStorage.setItem("kora_hide_autosetup", "1");
+                }}
+                className="cursor-pointer text-slate-400 hover:text-[#111110]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!autoSetupInput.trim()) return;
+                setAutoSetupBusy(true);
+                try {
+                  const res = await fetch("/api/account/auto-setup", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ input: autoSetupInput.trim() }),
+                  });
+                  const d = await res.json();
+                  if (res.ok) {
+                    setAutoSetupDone(
+                      `Got it${d.companyName ? ` for ${d.companyName}` : ""} — saved ${d.rules?.length ?? 1} operating rule(s) automatically.`
+                    );
+                    setShowAutoSetup(false);
+                    window.localStorage.setItem("kora_hide_autosetup", "1");
+                  }
+                } finally {
+                  setAutoSetupBusy(false);
+                }
+              }}
+              className="mt-2.5 flex flex-wrap gap-2"
+            >
+              <input
+                type="text"
+                value={autoSetupInput}
+                onChange={(e) => setAutoSetupInput(e.target.value)}
+                placeholder="Paste your website URL or 1 sentence on what you do..."
+                className="min-w-[220px] flex-1 rounded-xl border border-[#D8D5CC] bg-white px-3 py-2 text-xs text-[#111110] placeholder:text-slate-400 focus:border-[#111110] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={autoSetupBusy || !autoSetupInput.trim()}
+                className="cursor-pointer rounded-xl bg-[#111110] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+              >
+                {autoSetupBusy ? "Learning..." : "Learn my business"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {autoSetupDone && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+            {autoSetupDone}
           </div>
         )}
 

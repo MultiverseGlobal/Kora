@@ -47,8 +47,9 @@ export default function SignupPage() {
         setConfirmationNeeded(true);
         return;
       }
-      router.push("/onboarding");
-      router.refresh();
+      const params = new URLSearchParams(window.location.search);
+      const draft = params.get("draft");
+      window.location.assign(draft ? `/app?draft=${encodeURIComponent(draft)}` : "/app");
     } finally {
       setLoading(false);
     }

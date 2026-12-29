@@ -37,9 +37,9 @@ interface IntegrationStatus {
 }
 
 const AUTHORITY_LABELS: Record<AuthorityLevel, string> = {
-  ask_before_acting: "Level 1 · Ask before acting",
-  work_within_rules: "Level 2 · Work within rules",
-  manage_responsibility: "Level 3 · Manage responsibility",
+  ask_before_acting: "Check with me first",
+  work_within_rules: "Follow my rules",
+  manage_responsibility: "Manage this responsibility",
 };
 
 export default function ConnectionsPage() {
@@ -163,25 +163,11 @@ export default function ConnectionsPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold text-[#111110]">
-                  Connected Apps &amp; Hands
+                  Connected Apps
                 </h1>
                 <p className="mt-1 text-sm text-slate-600">
-                  Give {BRAND.mascot.name} permission to act inside your tools. Uses automatic
-                  provider fallback so workflows never depend on a single vendor.
+                  Give {BRAND.mascot.name} permission to act inside your tools—only when a task needs it.
                 </p>
-              </div>
-              <div className="flex flex-col items-end gap-1 font-mono text-[11px] text-slate-500">
-                <span>
-                  OAuth: {integrationStatus.oauth.fallbackChain.join(" -> ")}
-                </span>
-                <span>
-                  Jobs: {integrationStatus.durable.fallbackChain.join(" -> ")}
-                </span>
-                {integrationStatus.browser && (
-                  <span>
-                    Browser: {integrationStatus.browser.fallbackChain.join(" -> ")}
-                  </span>
-                )}
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import {
   getRequestBundle,
   recordAuditLog,
   saveEscalation,
+  saveOperatingRule,
   saveProposal,
   saveRequest,
 } from "@/lib/store/repository";
@@ -75,6 +76,14 @@ export async function POST(
         }
       }
       request.structuredContext = updatedContext;
+      await saveOperatingRule({
+        id: crypto.randomUUID(),
+        customerId: bundle.request.customerId,
+        category: "general",
+        ruleText: `Context shared by customer: ${content.slice(0, 240)}`,
+        active: true,
+        createdAt: now,
+      });
 
       const reAssessment = await assessRequest(request.rawPrompt, updatedContext);
       const capability = reAssessment.capability;

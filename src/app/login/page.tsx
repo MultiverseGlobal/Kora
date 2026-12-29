@@ -15,10 +15,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendStatus, setResendStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function submitLogin(targetEmail: string, targetPassword?: string) {
     setError(null);
+    setResendStatus(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
@@ -66,8 +68,28 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
+          <div className="mt-4 space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p>{error}</p>
+            {/not confirmed/i.test(error) && email && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch("/api/auth/resend", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email }),
+                  });
+                  const d = await res.json();
+                  setResendStatus(
+                    res.ok ? "Confirmation email resent. Check your inbox." : d.error ?? "Resend failed."
+                  );
+                }}
+                className="cursor-pointer text-xs font-semibold underline underline-offset-2"
+              >
+                Resend confirmation email
+              </button>
+            )}
+            {resendStatus && <p className="text-xs font-medium text-emerald-800">{resendStatus}</p>}
           </div>
         )}
 

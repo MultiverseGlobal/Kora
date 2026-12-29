@@ -17,11 +17,15 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationNeeded, setConfirmationNeeded] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setConfirmationNeeded(false);
+    setResendMessage(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/signup", {
@@ -39,11 +43,26 @@ export default function SignupPage() {
         setError(data.error ?? "Signup failed.");
         return;
       }
+      if (data.requiresEmailConfirmation) {
+        setConfirmationNeeded(true);
+        return;
+      }
       router.push("/onboarding");
       router.refresh();
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleResend() {
+    setResendMessage(null);
+    const res = await fetch("/api/auth/resend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+    setResendMessage(res.ok ? "Confirmation email sent. Check your inbox." : data.error ?? "Could not resend.");
   }
 
   return (
@@ -73,6 +92,32 @@ export default function SignupPage() {
           </div>
         )}
 
+        {confirmationNeeded ? (
+          <div className="mt-6 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 text-sm text-emerald-950">
+            <p className="font-semibold">Confirm your email to continue</p>
+            <p className="text-xs leading-relaxed text-emerald-900">
+              We sent a confirmation link to <strong>{email}</strong>. Open it, then sign in to
+              complete onboarding.
+            </p>
+            {resendMessage && <p className="text-xs font-medium">{resendMessage}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleResend}
+                className="cursor-pointer rounded-md border border-emerald-700/30 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+              >
+                Resend confirmation
+              </button>
+              <Link
+                href="/login"
+                className="rounded-md bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Go to Sign in
+              </Link>
+            </div>
+          </div>
+        ) : (
+        <>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
@@ -132,6 +177,8 @@ export default function SignupPage() {
         </div>
 
         <SocialAuthButtons onError={setError} />
+        </>
+        )}
 
         <p className="mt-6 text-center text-sm text-[#57554E]">
           Already have an account?{" "}

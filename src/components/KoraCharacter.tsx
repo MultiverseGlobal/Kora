@@ -19,6 +19,7 @@ interface KoraCharacterProps {
   visibilityMode?: KoraVisibilityMode;
   size?: number;
   trackCursor?: boolean;
+  asDecorative?: boolean;
   onPoke?: () => void;
 }
 
@@ -37,9 +38,10 @@ export function KoraCharacter({
   visibilityMode,
   size = 96,
   trackCursor = true,
+  asDecorative = false,
   onPoke,
 }: KoraCharacterProps) {
-  const containerRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [waving, setWaving] = useState(false);
@@ -145,14 +147,24 @@ export function KoraCharacter({
   const isWaveActive = waving || behaviour.gesture === "wave" || behaviour.gesture === "celebrate";
 
   return (
-    <motion.button
-      ref={containerRef}
-      type="button"
+    <motion.div
+      ref={containerRef as React.RefObject<HTMLDivElement>}
+      role={asDecorative ? undefined : "button"}
+      tabIndex={asDecorative ? undefined : 0}
       onClick={() => {
-        if (isDiscreet) return;
+        if (asDecorative || isDiscreet) return;
         setWaving(true);
         setTimeout(() => setWaving(false), 650);
         onPoke?.();
+      }}
+      onKeyDown={(e) => {
+        if (asDecorative || isDiscreet) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setWaving(true);
+          setTimeout(() => setWaving(false), 650);
+          onPoke?.();
+        }
       }}
       animate={
         prefersReducedMotion
@@ -189,11 +201,20 @@ export function KoraCharacter({
         repeat: isDiscreet ? 0 : Infinity,
         ease: "easeInOut",
       }}
-      whileHover={prefersReducedMotion || isDiscreet ? undefined : { scale: 1.07, y: -3 }}
-      whileTap={prefersReducedMotion || isDiscreet ? undefined : { scale: 0.94 }}
+      whileHover={prefersReducedMotion || isDiscreet || asDecorative ? undefined : { scale: 1.07, y: -3 }}
+      whileTap={prefersReducedMotion || isDiscreet || asDecorative ? undefined : { scale: 0.94 }}
       style={{ width: size, height: size }}
-      className="group relative inline-flex shrink-0 cursor-pointer items-center justify-center focus:outline-none"
-      aria-label={isDiscreet ? "Kora mascot (privacy mode: eyes covered)" : "Kora mascot"}
+      className={`group relative inline-flex shrink-0 items-center justify-center focus:outline-none ${
+        asDecorative ? "" : "cursor-pointer"
+      }`}
+      aria-label={
+        asDecorative
+          ? undefined
+          : isDiscreet
+          ? "Kora mascot (privacy mode: eyes covered)"
+          : "Kora mascot"
+      }
+      aria-hidden={asDecorative ? true : undefined}
     >
       <svg
         viewBox="0 0 120 120"
@@ -423,6 +444,6 @@ export function KoraCharacter({
           </motion.g>
         )}
       </svg>
-    </motion.button>
+    </motion.div>
   );
 }

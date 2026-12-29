@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { DEMO_SESSION_COOKIE } from "@/lib/auth/session";
@@ -20,12 +21,56 @@ export async function POST(req: Request) {
   }
 
   const { email, password, fullName, companyName } = parsed.data;
+  const effectivePassword = password ?? crypto.randomUUID();
 
   if (isSupabaseServerConfigured()) {
     const supabase = await createSupabaseServerClient();
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+    // When service role key is configured, auto-confirm and sign in immediately
+    // so new customers can complete onboarding and reach their workspace seamlessly.
+    if (serviceRoleKey) {
+      const admin = createClient(url, serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+
+      const { data: created, error: createErr } = await admin.auth.admin.createUser({
+        email,
+        password: effectivePassword,
+        email_confirm: true,
+        user_metadata: { full_name: fullName, company_name: companyName },
+      });
+
+      if (createErr || !created.user) {
+        const msg = createErr?.message ?? "Signup failed.";
+        const status = /already|exists|registered/i.test(msg) ? 409 : 400;
+        return NextResponse.json({ error: msg }, { status });
+      }
+
+      const { error: signInErr } = await supabase.auth.signInWithPassword({
+        email,
+        password: effectivePassword,
+      });
+
+      if (signInErr) {
+        return NextResponse.json(
+          { error: signInErr.message },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        mode: "supabase",
+        requiresEmailConfirmation: false,
+      });
+    }
+
+    // Fallback when service role key is absent: standard signUp
     const { data, error } = await supabase.auth.signUp({
       email,
-      password: password ?? crypto.randomUUID(),
+      password: effectivePassword,
       options: {
         data: { full_name: fullName, company_name: companyName },
       },
@@ -33,7 +78,11 @@ export async function POST(req: Request) {
     if (error || !data.user) {
       return NextResponse.json({ error: error?.message ?? "Signup failed." }, { status: 400 });
     }
-    return NextResponse.json({ ok: true, mode: "supabase" });
+    return NextResponse.json({
+      ok: true,
+      mode: "supabase",
+      requiresEmailConfirmation: !data.session,
+    });
   }
 
   const existing = await getProfileByEmail(email);
@@ -57,5 +106,8 @@ export async function POST(req: Request) {
     path: "/",
   });
 
-  return NextResponse.json({ ok: true, mode: "local_demo", user: profile }, { status: 201 });
+  return NextResponse.json(
+    { ok: true, mode: "local_demo", requiresEmailConfirmation: false, user: profile },
+    { status: 201 }
+  );
 }

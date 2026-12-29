@@ -35,7 +35,7 @@ export function Navbar({ user, dark = false }: NavbarProps) {
       >
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3 sm:px-8">
           <Link href="/" className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <KoraCharacter state="discovery" size={30} trackCursor={false} />
+            <KoraCharacter state="discovery" size={30} trackCursor={false} asDecorative />
             <span>{BRAND.companyName}</span>
           </Link>
 

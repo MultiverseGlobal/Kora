@@ -44,6 +44,7 @@ export function KoraCharacter({
   const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [waving, setWaving] = useState(false);
   const [blinking, setBlinking] = useState(false);
+  const [peeking, setPeeking] = useState(false);
 
   const behaviour = resolveKoraBehaviour({
     event,
@@ -60,6 +61,19 @@ export function KoraCharacter({
 
   const shouldTrack =
     trackCursor && behaviour.allowCursorTracking && !isDiscreet && !prefersReducedMotion;
+
+  // Playful cheeky peek while covering eyes with ball-paws
+  useEffect(() => {
+    if (!isDiscreet || prefersReducedMotion) {
+      setPeeking(false);
+      return;
+    }
+    const peekTimer = setInterval(() => {
+      setPeeking(true);
+      setTimeout(() => setPeeking(false), 750);
+    }, 2800);
+    return () => clearInterval(peekTimer);
+  }, [isDiscreet, prefersReducedMotion]);
 
   // Natural periodic blink (disabled in discreet cover-eyes mode)
   useEffect(() => {
@@ -142,16 +156,36 @@ export function KoraCharacter({
       }}
       animate={
         prefersReducedMotion
-          ? { rotate: 0 }
+          ? { rotate: 0, scaleX: 1, scaleY: 1 }
           : isDiscreet
-          ? { y: 0, rotate: 0 }
+          ? {
+              y: [0, -10, 0],
+              rotate: peeking ? [0, -4, 0] : [0, 1.5, -1.5, 0],
+              scaleY: [1, 1.04, 0.97, 1],
+              scaleX: [1, 0.97, 1.03, 1],
+            }
+          : behaviour.baseState === "celebrating"
+          ? {
+              y: [0, -10, 0],
+              rotate: [-3, 4, -2, 0],
+              scaleY: [1, 1.06, 0.96, 1],
+              scaleX: [1, 0.96, 1.04, 1],
+            }
+          : behaviour.baseState === "focused"
+          ? {
+              y: [0, -4, 0],
+              rotate: [-1.5, 1.5, -1.5],
+              scaleY: [1, 1.02, 1],
+            }
           : {
-              y: behaviour.baseState === "celebrating" ? [0, -5, 0] : [0, -2.5, 0],
-              rotate: headTilt,
+              y: [0, -3.5, 0],
+              rotate: headTilt !== 0 ? [headTilt - 1.5, headTilt + 1.5, headTilt - 1.5] : [-1.8, 1.8, -1.8],
+              scaleY: [1, 1.025, 1],
+              scaleX: [1, 0.985, 1],
             }
       }
       transition={{
-        duration: behaviour.baseState === "celebrating" ? 1.4 : 3.2,
+        duration: isDiscreet ? 0.55 : behaviour.baseState === "celebrating" ? 1.1 : 2.8,
         repeat: isDiscreet ? 0 : Infinity,
         ease: "easeInOut",
       }}
@@ -218,12 +252,18 @@ export function KoraCharacter({
           fillOpacity="0.6"
         />
 
-        {/* Eyes Layer (Hidden behind paws in cover_eyes / discreet privacy mode) */}
-        {isDiscreet ? (
+        {/* Eyes Layer (Right eye peeks cheekily when peeking=true in privacy mode!) */}
+        {isDiscreet && !peeking ? (
           <>
-            {/* Closed respectful eye lines underneath paws */}
             <path d="M35 56H53" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
             <path d="M67 56H85" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          </>
+        ) : isDiscreet && peeking ? (
+          <>
+            <path d="M35 56H53" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="76" cy="56" r="10.5" fill="#FFFFFF" stroke="#111110" strokeWidth="3" />
+            <circle cx="78" cy="57.5" r="4.8" fill="#111110" />
+            <circle cx="79.5" cy="55.5" r="1.5" fill="#FFFFFF" />
           </>
         ) : blinking ? (
           <>
@@ -288,7 +328,16 @@ export function KoraCharacter({
 
         {/* Mouth Expressions */}
         {isDiscreet ? (
-          <path d="M55 75H65" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          peeking ? (
+            <path
+              d="M53 74C57 79 64 78 68 73"
+              stroke="#111110"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          ) : (
+            <path d="M55 75H65" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+          )
         ) : behaviour.expression === "happy" || behaviour.expression === "playful" ? (
           <path
             d="M49 74C53 81 67 81 71 74"
@@ -316,36 +365,38 @@ export function KoraCharacter({
           />
         )}
 
-        {/* Limbs / Paws: Cover Eyes in Privacy Mode vs. Interactive Wave/Rest */}
+        {/* Limbs / Ball-Paws: Round ball-paws jump up to cover eyes & peek cheekily */}
         {isDiscreet ? (
-          <motion.g
-            initial={prefersReducedMotion ? false : { y: 14, opacity: 0.9 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.22 }}
-          >
-            {/* Left paw covering left eye */}
-            <rect
-              x="31"
-              y="45"
-              width="24"
-              height="18"
-              rx="9"
+          <g>
+            {/* Left ball-paw covering left eye */}
+            <motion.circle
+              cx="44"
+              cy="55"
+              r="12"
               fill={bodyFill}
               stroke="#111110"
               strokeWidth="3.2"
+              initial={prefersReducedMotion ? false : { cy: 82, scale: 0.7 }}
+              animate={{ cy: 55, scale: 1 }}
+              transition={{ type: "spring", stiffness: 360, damping: 20 }}
             />
-            {/* Right paw covering right eye */}
-            <rect
-              x="65"
-              y="45"
-              width="24"
-              height="18"
-              rx="9"
+            {/* Right ball-paw covering right eye — slides down cheekily to peek! */}
+            <motion.circle
+              cx="76"
+              cy="55"
+              r="12"
               fill={bodyFill}
               stroke="#111110"
               strokeWidth="3.2"
+              initial={prefersReducedMotion ? false : { cy: 82, scale: 0.7 }}
+              animate={{
+                cy: peeking ? 71 : 55,
+                cx: peeking ? 83 : 76,
+                scale: 1,
+              }}
+              transition={{ type: "spring", stiffness: 360, damping: 20 }}
             />
-          </motion.g>
+          </g>
         ) : (
           <motion.g
             animate={

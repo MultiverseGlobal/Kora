@@ -1,15 +1,82 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Clock, Paperclip } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Eye, Paperclip, ShieldCheck, Repeat } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
 import { LeadEnquiry, OngoingResponsibility, RequestAttachment, ServiceRequest } from "@/types/domain";
 
+interface OutcomePlaybook {
+  id: string;
+  title: string;
+  cadence: "One-off" | "Ongoing";
+  summary: string;
+  prompt: string;
+  previewDeliverable: string;
+}
+
+const OUTCOME_PLAYBOOKS: OutcomePlaybook[] = [
+  {
+    id: "enquiries",
+    title: "Lead & Enquiry Desk",
+    cadence: "Ongoing",
+    summary: "Triage incoming enquiries and draft replies for your sign-off.",
+    prompt:
+      "Handle my incoming customer enquiries: qualify who is serious, draft warm replies in my voice, and wait for my approval before sending.",
+    previewDeliverable:
+      "Live enquiry inbox + drafted replies with lead score, next action, and 1-click approve-to-send.",
+  },
+  {
+    id: "ops-brief",
+    title: "Weekly Ops & Client Brief",
+    cadence: "Ongoing",
+    summary: "Turn scattered notes into a crisp Monday action plan.",
+    prompt:
+      "Every week, turn my messy project notes into a structured client status brief with clear owners, blockers, and next steps.",
+    previewDeliverable:
+      "Executive summary, completed milestones, open risks, and owner-assigned action table.",
+  },
+  {
+    id: "competitor-scan",
+    title: "Market & Competitor Scan",
+    cadence: "One-off",
+    summary: "Compare 5 competitors on pricing, positioning, and gaps.",
+    prompt:
+      "Research my top 5 competitors, compare their pricing and positioning, and highlight 3 concrete gaps we can win on.",
+    previewDeliverable:
+      "Structured comparison matrix, positioning takeaways, and 3 actionable differentiation plays.",
+  },
+  {
+    id: "launch-checklist",
+    title: "Launch & Rollout Plan",
+    cadence: "One-off",
+    summary: "Break a goal into a verified step-by-step execution checklist.",
+    prompt:
+      "Build a practical 14-day launch checklist for my new service, including customer outreach, onboarding, and verification steps.",
+    previewDeliverable:
+      "Day-by-day rollout plan with dependencies, acceptance criteria, and ready-to-use copy.",
+  },
+];
+
+const KORA_POKE_LINES = [
+  "Hand me the messy stuff. I'll structure it.",
+  "No forms required — just tell me what done looks like.",
+  "I check with you before anything leaves the building.",
+  "Ready when you are.",
+];
+
+const SCOPING_STEPS = [
+  "Reading your outcome...",
+  "Checking capability boundaries...",
+  "Preparing scope & verification plan...",
+];
+
 export default function CustomerWorkspacePage() {
   const router = useRouter();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState("");
   const [attachments, setAttachments] = useState<RequestAttachment[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -17,6 +84,11 @@ export default function CustomerWorkspacePage() {
   const [responsibilities, setResponsibilities] = useState<OngoingResponsibility[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [scopingStepIdx, setScopingStepIdx] = useState(0);
+  const [previewPlaybookId, setPreviewPlaybookId] = useState<string | null>(null);
+  const [checkFirst, setCheckFirst] = useState(true);
+  const [isOngoing, setIsOngoing] = useState(false);
+  const [pokeIndex, setPokeIndex] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function loadData() {
@@ -60,16 +132,35 @@ export default function CustomerWorkspacePage() {
     }
   }, [prompt]);
 
+  useEffect(() => {
+    if (!submitting) {
+      setScopingStepIdx(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setScopingStepIdx((prev) => (prev + 1) % SCOPING_STEPS.length);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [submitting]);
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!prompt.trim()) return;
     setError(null);
     setSubmitting(true);
     try {
+      const preferenceHints = [
+        checkFirst ? "Approval rule: Check with me before sending or acting externally." : "",
+        isOngoing ? "Cadence: Set this up as an ongoing responsibility." : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const fullPrompt = preferenceHints ? `${prompt.trim()}\n\n[${preferenceHints}]` : prompt.trim();
+
       const res = await fetch("/api/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, attachments }),
+        body: JSON.stringify({ prompt: fullPrompt, attachments }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -85,6 +176,13 @@ export default function CustomerWorkspacePage() {
     }
   }
 
+  function handleRemixPlaybook(pb: OutcomePlaybook) {
+    setPrompt(pb.prompt);
+    setIsOngoing(pb.cadence === "Ongoing");
+    setPreviewPlaybookId(null);
+    textareaRef.current?.focus();
+  }
+
   const needsYou = requests.filter((r) => ["clarifying", "proposed"].includes(r.status));
   const pendingEnquiries = enquiries.filter((e) => e.status === "pending_approval");
   const inProgress = requests.filter((r) =>
@@ -93,8 +191,14 @@ export default function CustomerWorkspacePage() {
   const activeOngoing = responsibilities.filter((r) => r.status === "active");
   const handled = requests.filter((r) => r.status === "completed");
 
+  const activeSubtitle = submitting
+    ? SCOPING_STEPS[scopingStepIdx]
+    : pokeIndex !== null
+    ? KORA_POKE_LINES[pokeIndex]
+    : `Tell ${BRAND.mascot.name} what you want off your plate—one-off or ongoing.`;
+
   return (
-    <main className="mx-auto max-w-2xl space-y-12 px-5 py-12 sm:px-8 sm:py-16">
+    <main className="mx-auto max-w-2xl space-y-10 px-5 py-12 sm:px-8 sm:py-16">
       {/* Conversational Partner Header — NOT a dashboard */}
       <section className="space-y-6">
         <div className="flex items-center gap-4">
@@ -109,6 +213,11 @@ export default function CustomerWorkspacePage() {
                 : "intake"
             }
             size={72}
+            onPoke={() =>
+              setPokeIndex((prev) =>
+                prev === null ? 0 : (prev + 1) % KORA_POKE_LINES.length
+              )
+            }
           />
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-[#111110]">
@@ -116,11 +225,20 @@ export default function CustomerWorkspacePage() {
                 ? "A couple of things need your word."
                 : "What should we handle next?"}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {submitting
-                ? "Scoping your request and checking what's needed..."
-                : `Tell ${BRAND.mascot.name} what you want off your plate—one-off or ongoing.`}
-            </p>
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={activeSubtitle}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2 }}
+                className={`mt-1 text-sm ${
+                  submitting ? "font-medium text-emerald-700" : "text-slate-600"
+                }`}
+              >
+                {activeSubtitle}
+              </motion.p>
+            </AnimatePresence>
           </div>
         </div>
 
@@ -135,6 +253,7 @@ export default function CustomerWorkspacePage() {
           className="rounded-3xl border border-[#D8D5CC] bg-white p-4 shadow-[0_6px_28px_rgba(17,17,16,0.05)] focus-within:border-[#111110]"
         >
           <textarea
+            ref={textareaRef}
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
@@ -164,36 +283,66 @@ export default function CustomerWorkspacePage() {
             </div>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E4DD] pt-3">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
-              <Paperclip className="h-3.5 w-3.5" />
-              Attach file
-              <input
-                type="file"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  let contentPreview: string | undefined;
-                  if (
-                    file.type.startsWith("text/") ||
-                    /\.(txt|md|csv|json)$/i.test(file.name)
-                  ) {
-                    contentPreview = (await file.text()).slice(0, 3000);
-                  }
-                  setAttachments((prev) => [
-                    ...prev.slice(0, 4),
-                    {
-                      id: crypto.randomUUID(),
-                      name: file.name,
-                      size: file.size,
-                      type: file.type || "application/octet-stream",
-                      contentPreview,
-                    },
-                  ]);
-                }}
-              />
-            </label>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E4DD] pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                <Paperclip className="h-3.5 w-3.5" />
+                Attach
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    let contentPreview: string | undefined;
+                    if (
+                      file.type.startsWith("text/") ||
+                      /\.(txt|md|csv|json)$/i.test(file.name)
+                    ) {
+                      contentPreview = (await file.text()).slice(0, 3000);
+                    }
+                    setAttachments((prev) => [
+                      ...prev.slice(0, 4),
+                      {
+                        id: crypto.randomUUID(),
+                        name: file.name,
+                        size: file.size,
+                        type: file.type || "application/octet-stream",
+                        contentPreview,
+                      },
+                    ]);
+                  }}
+                />
+              </label>
+
+              {/* Tactile "Superpower" switches — human language, no jargon */}
+              <button
+                type="button"
+                onClick={() => setCheckFirst((v) => !v)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  checkFirst
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-[#E6E4DD] bg-[#F9F8F5] text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {checkFirst ? "Check with me first" : "Follow my rules"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsOngoing((v) => !v)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isOngoing
+                    ? "border-[#111110] bg-[#111110] text-white"
+                    : "border-[#E6E4DD] bg-[#F9F8F5] text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Repeat className="h-3.5 w-3.5" />
+                {isOngoing ? "Ongoing" : "One-off"}
+              </button>
+            </div>
+
             <button
               type="submit"
               disabled={submitting || !prompt.trim()}
@@ -204,6 +353,66 @@ export default function CustomerWorkspacePage() {
             </button>
           </div>
         </form>
+
+        {/* Live Outcome Playbooks — zero blank-slate friction */}
+        {!prompt.trim() && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                Or start from a live playbook
+              </p>
+              <span className="text-xs text-slate-400">1-click remix</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {OUTCOME_PLAYBOOKS.map((pb) => {
+                const isPreviewing = previewPlaybookId === pb.id;
+                return (
+                  <div
+                    key={pb.id}
+                    className="group flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-white p-4 transition-all hover:border-[#111110]/40 hover:shadow-[0_4px_18px_rgba(17,17,16,0.04)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-[#111110]">{pb.title}</h3>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                          {pb.cadence}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{pb.summary}</p>
+                      {isPreviewing && (
+                        <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 text-[11px] leading-relaxed text-emerald-950">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-700">
+                            What you get:
+                          </span>
+                          <p className="mt-0.5">{pb.previewDeliverable}</p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#F2F0EA] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewPlaybookId((prev) => (prev === pb.id ? null : pb.id))
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs text-slate-500 hover:text-[#111110]"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        {isPreviewing ? "Hide preview" : "Preview"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemixPlaybook(pb)}
+                        className="cursor-pointer text-xs font-semibold text-[#111110] underline decoration-[#D8D5CC] underline-offset-4 hover:decoration-[#111110]"
+                      >
+                        Use this &rarr;
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Calm Stream — grouped by human ownership, not dashboard tabs */}

@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Lock, X } from "lucide-react";
+import { Check, Copy, Lock, MessageSquarePlus, X } from "lucide-react";
 import { MascotState } from "@/config/brand";
 import { MascotGuide } from "@/components/MascotGuide";
 import { ApprovalSeal } from "@/components/ApprovalSeal";
@@ -64,6 +64,9 @@ export default function RequestDetailPage({
   const [showChangeInput, setShowChangeInput] = useState(false);
   const [correctionNotes, setCorrectionNotes] = useState("");
   const [showCorrectionInput, setShowCorrectionInput] = useState(false);
+  const [tweakTarget, setTweakTarget] = useState<string | null>(null);
+  const [tweakNote, setTweakNote] = useState("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +90,68 @@ export default function RequestDetailPage({
   useEffect(() => {
     loadBundle();
   }, [id]);
+
+  // Auto-refresh while Kora is actively executing or verifying
+  useEffect(() => {
+    const status = bundle?.request.status;
+    if (status !== "executing" && status !== "verifying") return;
+    const timer = setInterval(() => {
+      loadBundle();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [bundle?.request.status, id]);
+
+  async function submitInlineTweak(targetLabel: string, mode: "proposal" | "deliverable") {
+    if (!tweakNote.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (mode === "proposal") {
+        const res = await fetch(`/api/requests/${id}/approve`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "request_changes",
+            changeNotes: `[${targetLabel}] ${tweakNote.trim()}`,
+          }),
+        });
+        if (!res.ok) {
+          const d = await res.json();
+          setError(d.error ?? "Could not submit tweak.");
+          return;
+        }
+      } else {
+        const res = await fetch(`/api/requests/${id}/accept`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision: "request_correction",
+            notes: `[${targetLabel}] ${tweakNote.trim()}`,
+          }),
+        });
+        if (!res.ok) {
+          const d = await res.json();
+          setError(d.error ?? "Could not submit tweak.");
+          return;
+        }
+      }
+      setTweakTarget(null);
+      setTweakNote("");
+      await loadBundle();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copySection(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  }
 
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
@@ -309,7 +374,42 @@ export default function RequestDetailPage({
               </div>
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-slate-700">{proposal.scopeSummary}</p>
+            <div className="group mt-3 flex items-start justify-between gap-3">
+              <p className="text-sm leading-relaxed text-slate-700">{proposal.scopeSummary}</p>
+              {proposal.approvalStatus === "pending" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTweakTarget((prev) => (prev === "proposal-scope" ? null : "proposal-scope"));
+                    setTweakNote("");
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-1 text-[11px] font-medium text-slate-600 opacity-80 transition hover:border-[#111110] hover:text-[#111110] group-hover:opacity-100"
+                >
+                  <MessageSquarePlus className="h-3 w-3" />
+                  Tweak
+                </button>
+              )}
+            </div>
+
+            {tweakTarget === "proposal-scope" && proposal.approvalStatus === "pending" && (
+              <div className="mt-2 flex gap-2 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] p-2">
+                <input
+                  type="text"
+                  value={tweakNote}
+                  onChange={(e) => setTweakNote(e.target.value)}
+                  placeholder="How should Kora adjust this scope?"
+                  className="flex-1 bg-transparent px-2 text-xs text-[#111110] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !tweakNote.trim()}
+                  onClick={() => submitInlineTweak("Scope", "proposal")}
+                  className="cursor-pointer rounded-lg bg-[#111110] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
 
             {(proposal.includedItems?.length || proposal.excludedItems?.length) && (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -441,9 +541,47 @@ export default function RequestDetailPage({
                   proposal &&
                   (proposal.paymentStatus === "unpaid" ||
                     proposal.paymentStatus === "pending_quote");
+                const targetKey = `deliv-${idx}`;
+                const isTweaking = tweakTarget === targetKey;
                 return (
-                  <div key={sec.heading} className="relative py-4">
-                    <h3 className="text-sm font-semibold text-[#111110]">{sec.heading}</h3>
+                  <div key={sec.heading} className="group relative py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#111110]">{sec.heading}</h3>
+                      {!isLocked && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => copySection(targetKey, sec.body)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-[#111110] hover:text-[#111110]"
+                          >
+                            {copiedKey === targetKey ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-600" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </>
+                            )}
+                          </button>
+                          {request.status === "completed" && request.acceptanceStatus !== "accepted" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTweakTarget((prev) => (prev === targetKey ? null : targetKey));
+                                setTweakNote("");
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-[#111110] hover:text-[#111110]"
+                            >
+                              <MessageSquarePlus className="h-3 w-3" />
+                              Tweak
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     {isLocked ? (
                       <div className="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-xs text-amber-900">
                         <Lock className="mr-1.5 inline h-3.5 w-3.5" />
@@ -451,9 +589,30 @@ export default function RequestDetailPage({
                         Section 1 and the verification checks above confirm the outcome is ready.
                       </div>
                     ) : (
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
-                        {sec.body}
-                      </p>
+                      <>
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                          {sec.body}
+                        </p>
+                        {isTweaking && (
+                          <div className="mt-3 flex gap-2 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] p-2">
+                            <input
+                              type="text"
+                              value={tweakNote}
+                              onChange={(e) => setTweakNote(e.target.value)}
+                              placeholder={`What should Kora change in "${sec.heading}"?`}
+                              className="flex-1 bg-transparent px-2 text-xs text-[#111110] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy || !tweakNote.trim()}
+                              onClick={() => submitInlineTweak(sec.heading, "deliverable")}
+                              className="cursor-pointer rounded-lg bg-[#111110] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+                            >
+                              Request tweak
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 );

@@ -70,6 +70,7 @@ export default function RequestDetailPage({
   const [recurringCreated, setRecurringCreated] = useState(false);
   const [jitConnecting, setJitConnecting] = useState<string | null>(null);
   const [jitNotice, setJitNotice] = useState<string | null>(null);
+  const [executingStageIdx, setExecutingStageIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +94,17 @@ export default function RequestDetailPage({
   useEffect(() => {
     loadBundle();
   }, [id]);
+
+  useEffect(() => {
+    if (!busy) {
+      setExecutingStageIdx(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setExecutingStageIdx((prev) => (prev + 1) % 3);
+    }, 1700);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   // Auto-refresh while Kora is actively executing or verifying
   useEffect(() => {
@@ -287,7 +299,19 @@ export default function RequestDetailPage({
           </div>
         )}
 
-        <MascotGuide state={mapStatusToMascot(request.status)} compact />
+        <MascotGuide
+          state={busy ? "executing" : mapStatusToMascot(request.status)}
+          customLine={
+            busy
+              ? [
+                  "Confirming your permissions & loading context...",
+                  "Executing the approved work...",
+                  "Running independent verification checks...",
+                ][executingStageIdx]
+              : undefined
+          }
+          compact
+        />
 
         {timeline.length > 0 && (
           <section className="rounded-2xl border border-[#E6E4DD] bg-white p-5">

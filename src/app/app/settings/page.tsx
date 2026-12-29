@@ -128,6 +128,26 @@ export default function AccountSettingsPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-2xl font-bold text-[#111110]">
+            Settings &amp; Connected Apps
+          </h1>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/app/connections"
+              className="rounded-full border border-[#E6E4DD] bg-white px-3.5 py-1.5 text-xs font-medium text-[#111110] hover:border-[#111110]"
+            >
+              Connected Apps &rarr;
+            </Link>
+            <Link
+              href="/app/activity"
+              className="rounded-full border border-[#E6E4DD] bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:border-[#111110] hover:text-[#111110]"
+            >
+              Activity Log &rarr;
+            </Link>
+          </div>
+        </div>
+
         {savedMsg && (
           <div className="rounded-md border border-[#1B4332]/30 bg-[#1B4332]/5 px-4 py-2.5 text-sm text-[#1B4332]">
             {savedMsg}

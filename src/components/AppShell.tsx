@@ -4,12 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
-  CheckSquare,
   Command as CommandIcon,
   FolderClock,
   Home,
-  Link2,
   LogOut,
   Mail,
   PanelLeftClose,
@@ -30,14 +27,11 @@ interface AppShellProps {
 const PRIMARY_NAV = [
   { href: "/app", label: "Home", icon: Home, exact: true },
   { href: "/app/enquiries", label: "Enquiries", icon: Mail },
-  { href: "/app/decisions", label: "Decisions", icon: CheckSquare },
-  { href: "/app/responsibilities", label: "Responsibilities", icon: FolderClock },
+  { href: "/app/responsibilities", label: "Ongoing", icon: FolderClock },
 ];
 
 const SECONDARY_NAV = [
-  { href: "/app/activity", label: "Activity", icon: Activity },
-  { href: "/app/connections", label: "Connections", icon: Link2 },
-  { href: "/app/settings", label: "Account", icon: Settings },
+  { href: "/app/settings", label: "Settings & Apps", icon: Settings },
 ];
 
 export function AppShell({ user, children }: AppShellProps) {
@@ -77,7 +71,7 @@ export function AppShell({ user, children }: AppShellProps) {
               href="/"
               className="flex items-center gap-2.5 overflow-hidden text-base font-semibold tracking-tight text-[#111110]"
             >
-              <KoraCharacter state="discovery" size={30} trackCursor={false} />
+              <KoraCharacter state="discovery" size={30} trackCursor={false} asDecorative />
               {expanded && <span className="truncate">{BRAND.companyName}</span>}
             </Link>
 

@@ -33,14 +33,19 @@ export default function LoginPage() {
         setError(data.error ?? "Sign in failed.");
         return;
       }
+      const params = new URLSearchParams(window.location.search);
+      const nextParam = params.get("next");
+      const draftParam = params.get("draft");
+
       if (data.user?.role === "founder" || targetEmail === "founder@pleroma.local") {
-        router.push("/founder");
-      } else if (data.user && !data.user.onboardingCompleted) {
-        router.push("/onboarding");
+        window.location.assign("/founder");
+      } else if (nextParam && nextParam.startsWith("/")) {
+        window.location.assign(nextParam);
+      } else if (draftParam) {
+        window.location.assign(`/app?draft=${encodeURIComponent(draftParam)}`);
       } else {
-        router.push("/app");
+        window.location.assign("/app");
       }
-      router.refresh();
     } finally {
       setLoading(false);
     }

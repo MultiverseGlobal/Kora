@@ -348,9 +348,12 @@ export default function RequestDetailPage({
 
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
-                <p className="font-mono text-[10px] uppercase text-slate-500">Estimated Time</p>
+                <p className="font-mono text-[10px] uppercase text-slate-500">Recommended Model</p>
                 <p className="mt-1 text-sm font-semibold text-[#111110]">
-                  {proposal.estimatedTime}
+                  {proposal.recommendedCadence === "retainer" ||
+                  request.serviceMode === "ongoing"
+                    ? "Ongoing Retainer"
+                    : "One-off Outcome"}
                 </p>
               </div>
               <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
@@ -432,15 +435,43 @@ export default function RequestDetailPage({
             <p className="mt-1.5 text-sm text-slate-600">{request.deliverable.summary}</p>
 
             <div className="mt-5 divide-y divide-[#E6E4DD] border-t border-[#E6E4DD]">
-              {request.deliverable.sections.map((sec) => (
-                <div key={sec.heading} className="py-4">
-                  <h3 className="text-sm font-semibold text-[#111110]">{sec.heading}</h3>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
-                    {sec.body}
-                  </p>
-                </div>
-              ))}
+              {request.deliverable.sections.map((sec, idx) => {
+                const isLocked =
+                  idx > 0 &&
+                  proposal &&
+                  (proposal.paymentStatus === "unpaid" ||
+                    proposal.paymentStatus === "pending_quote");
+                return (
+                  <div key={sec.heading} className="relative py-4">
+                    <h3 className="text-sm font-semibold text-[#111110]">{sec.heading}</h3>
+                    {isLocked ? (
+                      <div className="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-xs text-amber-900">
+                        <Lock className="mr-1.5 inline h-3.5 w-3.5" />
+                        Preview locked until payment/quote is settled ({proposal.priceDisplay}).
+                        Section 1 and the verification checks above confirm the outcome is ready.
+                      </div>
+                    ) : (
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                        {sec.body}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
+
+            {request.deliverable.suggestions && request.deliverable.suggestions.length > 0 && (
+              <div className="mt-5 rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-700">
+                  Kora&apos;s Suggested Next Automations
+                </p>
+                <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
+                  {request.deliverable.suggestions.map((s) => (
+                    <li key={s}>&bull; {s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {latestRun && (
               <div className="mt-4 border-t border-[#E6E4DD] pt-4">

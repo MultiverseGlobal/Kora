@@ -3,6 +3,7 @@ import path from "node:path";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import {
   AuditLogEntry,
+  BackgroundJob,
   ConnectionItem,
   CustomerNotification,
   EscalationItem,
@@ -24,6 +25,7 @@ interface LocalDbSchema {
   connections: ConnectionItem[];
   enquiries: LeadEnquiry[];
   operatingRules: OperatingRule[];
+  backgroundJobs: BackgroundJob[];
   requests: ServiceRequest[];
   messages: RequestMessage[];
   proposals: ServiceProposal[];
@@ -44,6 +46,7 @@ function createEmptyDb(): LocalDbSchema {
     connections: [],
     enquiries: [],
     operatingRules: [],
+    backgroundJobs: [],
     requests: [],
     messages: [],
     proposals: [],
@@ -243,6 +246,8 @@ export async function getRequestBundle(requestId: string): Promise<{
             id: propRow.id,
             requestId: propRow.request_id,
             scopeSummary: propRow.scope_summary,
+            recommendedCadence: propRow.recommended_cadence ?? "one_time",
+            cadenceRationale: propRow.cadence_rationale ?? undefined,
             includedItems: propRow.included_items ?? [],
             excludedItems: propRow.excluded_items ?? [],
             deliverables: propRow.deliverables ?? [],
@@ -361,6 +366,8 @@ export async function saveProposal(proposal: ServiceProposal): Promise<ServicePr
       id: proposal.id,
       request_id: proposal.requestId,
       scope_summary: proposal.scopeSummary,
+      recommended_cadence: proposal.recommendedCadence ?? "one_time",
+      cadence_rationale: proposal.cadenceRationale ?? null,
       included_items: proposal.includedItems ?? [],
       excluded_items: proposal.excludedItems ?? [],
       deliverables: proposal.deliverables ?? [],
@@ -916,4 +923,83 @@ export async function deleteOperatingRule(customerId: string, ruleId: string): P
     (r) => !(r.id === ruleId && r.customerId === customerId)
   );
   writeDb(db);
+}
+
+// ---------- Durable Background Jobs ----------
+
+export async function enqueueJob(job: BackgroundJob): Promise<BackgroundJob> {
+  if (isSupabaseServerConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.from("background_jobs").insert({
+      id: job.id,
+      request_id: job.requestId ?? null,
+      customer_id: job.customerId,
+      job_type: job.jobType,
+      status: job.status,
+      payload: job.payload,
+      run_after: job.runAfter,
+      attempts: job.attempts,
+      last_error: job.lastError ?? null,
+    });
+    return job;
+  }
+  const db = readDb();
+  db.backgroundJobs.push(job);
+  writeDb(db);
+  return job;
+}
+
+export async function listDueJobs(): Promise<BackgroundJob[]> {
+  const nowIso = new Date().toISOString();
+  if (isSupabaseServerConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data } = await supabase
+      .from("background_jobs")
+      .select("*")
+      .eq("status", "queued")
+      .lte("run_after", nowIso)
+      .order("run_after", { ascending: true })
+      .limit(20);
+    return (data ?? []).map((j) => ({
+      id: j.id,
+      requestId: j.request_id ?? undefined,
+      customerId: j.customer_id,
+      jobType: j.job_type,
+      status: j.status,
+      payload: j.payload ?? {},
+      runAfter: j.run_after,
+      attempts: j.attempts,
+      lastError: j.last_error ?? undefined,
+      createdAt: j.created_at,
+      updatedAt: j.updated_at,
+    }));
+  }
+  return readDb().backgroundJobs.filter(
+    (j) => j.status === "queued" && j.runAfter <= nowIso
+  );
+}
+
+export async function saveJob(job: BackgroundJob): Promise<BackgroundJob> {
+  if (isSupabaseServerConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.from("background_jobs").upsert({
+      id: job.id,
+      request_id: job.requestId ?? null,
+      customer_id: job.customerId,
+      job_type: job.jobType,
+      status: job.status,
+      payload: job.payload,
+      run_after: job.runAfter,
+      attempts: job.attempts,
+      last_error: job.lastError ?? null,
+      updated_at: job.updatedAt,
+    });
+    return job;
+  }
+  const db = readDb();
+  const idx = db.backgroundJobs.findIndex((j) => j.id === job.id);
+  if (idx >= 0) db.backgroundJobs[idx] = job;
+  else db.backgroundJobs.push(job);
+  writeDb(db);
+  return job;
 }

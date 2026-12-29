@@ -6,6 +6,7 @@ import { sendOutboundEmail } from "@/lib/integrations/email";
 import { dispatchWebhookAction } from "@/lib/integrations/webhook";
 import {
   addNotification,
+  enqueueJob,
   getProfileById,
   listConnectionsForCustomer,
   listEnquiriesForCustomer,
@@ -211,9 +212,21 @@ export async function PATCH(req: Request) {
         deliveryDetail = emailResult.detail;
       }
 
-      // Schedule automatic 48-hour follow-up check
+      // Schedule automatic 48-hour follow-up check + durable background job
       followUpAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
       followUpStatus = "scheduled";
+
+      await enqueueJob({
+        id: crypto.randomUUID(),
+        customerId: user.id,
+        jobType: "followup_check",
+        status: "queued",
+        payload: { enquiryId: existing.id, senderEmail: existing.senderEmail },
+        runAfter: followUpAt,
+        attempts: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
 
       // Dispatch to any active connected webhooks (Zapier/Make/n8n/CRM)
       const connections = await listConnectionsForCustomer(user.id);

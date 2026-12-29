@@ -109,6 +109,8 @@ create table if not exists public.proposals (
   id uuid primary key default gen_random_uuid(),
   request_id uuid not null unique references public.requests(id) on delete cascade,
   scope_summary text not null,
+  recommended_cadence text default 'one_time' check (recommended_cadence in ('one_time', 'retainer')),
+  cadence_rationale text,
   included_items jsonb not null default '[]'::jsonb,
   excluded_items jsonb not null default '[]'::jsonb,
   deliverables jsonb not null default '[]'::jsonb,
@@ -263,6 +265,21 @@ create table if not exists public.operating_rules (
   rule_text text not null,
   active boolean not null default true,
   created_at timestamptz not null default now()
+);
+
+-- 15. Durable Background Jobs Queue
+create table if not exists public.background_jobs (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid references public.requests(id) on delete cascade,
+  customer_id uuid not null references public.profiles(id) on delete cascade,
+  job_type text not null check (job_type in ('execute_workflow', 'followup_check', 'responsibility_checkin')),
+  status text not null default 'queued' check (status in ('queued', 'running', 'completed', 'failed')),
+  payload jsonb not null default '{}'::jsonb,
+  run_after timestamptz not null default now(),
+  attempts integer not null default 0,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 -- Enable Row Level Security

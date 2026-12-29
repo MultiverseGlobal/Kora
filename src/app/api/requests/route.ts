@@ -157,6 +157,11 @@ export async function POST(req: Request) {
       id: crypto.randomUUID(),
       requestId,
       scopeSummary: capability.description,
+      recommendedCadence: serviceMode === "ongoing" ? "retainer" : "one_time",
+      cadenceRationale:
+        serviceMode === "ongoing"
+          ? "Best handled as an ongoing retainer with scheduled check-ins."
+          : "Bounded one-off outcome with clear completion criteria.",
       includedItems: [
         "Context & requirement structuring",
         capability.executionMode === "human_assisted"

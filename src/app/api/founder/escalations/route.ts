@@ -23,6 +23,9 @@ const UpdateEscalationSchema = z.object({
   customerReply: z.string().max(2000).optional(),
   priceDisplay: z.string().max(200).optional(),
   quotationStatus: z.enum(["not_required", "draft", "sent", "accepted", "declined"]).optional(),
+  paymentStatus: z
+    .enum(["not_required", "pending_quote", "unpaid", "invoiced_manually", "paid", "waived"])
+    .optional(),
   finalOutcomeSummary: z.string().max(4000).optional(),
 });
 
@@ -71,18 +74,21 @@ export async function PATCH(req: Request) {
     };
     await saveEscalation(updated);
 
-    if (parsed.data.priceDisplay || parsed.data.quotationStatus) {
+    if (parsed.data.priceDisplay || parsed.data.quotationStatus || parsed.data.paymentStatus) {
       const bundle = await getRequestBundle(existing.requestId);
       if (bundle?.proposal) {
         await saveProposal({
           ...bundle.proposal,
           priceDisplay: parsed.data.priceDisplay ?? bundle.proposal.priceDisplay,
           quotationStatus: parsed.data.quotationStatus ?? bundle.proposal.quotationStatus,
+          paymentStatus: parsed.data.paymentStatus ?? bundle.proposal.paymentStatus,
         });
         await addTimelineEvent({
           requestId: existing.requestId,
           stage: "awaiting_approval",
-          label: "Quotation updated by founder",
+          label: parsed.data.paymentStatus
+            ? `Payment status updated: ${parsed.data.paymentStatus}`
+            : "Quotation updated by founder",
           detail: parsed.data.priceDisplay ?? bundle.proposal.priceDisplay,
           actor: founder.email,
         });

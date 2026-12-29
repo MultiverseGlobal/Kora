@@ -59,6 +59,7 @@ export default function FounderConsolePage() {
         customerReply: replyMap[id] || undefined,
         priceDisplay: quoteMap[id] || undefined,
         quotationStatus: quoteMap[id] ? "sent" : undefined,
+        paymentStatus: status === "resolved" ? "paid" : undefined,
         finalOutcomeSummary: outcomeMap[id] || undefined,
       }),
     });

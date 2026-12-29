@@ -214,6 +214,8 @@ export interface ServiceProposal {
   id: string;
   requestId: string;
   scopeSummary: string;
+  recommendedCadence?: "one_time" | "retainer";
+  cadenceRationale?: string;
   includedItems?: string[];
   excludedItems?: string[];
   deliverables?: string[];
@@ -256,6 +258,7 @@ export interface RequestDeliverable {
   title: string;
   summary: string;
   sections: { heading: string; body: string }[];
+  suggestions?: string[];
   isSimulation: boolean;
   simulationNotice?: string;
   verifiedAt: string;
@@ -320,6 +323,20 @@ export interface CustomerNotification {
   body: string;
   read: boolean;
   createdAt: string;
+}
+
+export interface BackgroundJob {
+  id: string;
+  requestId?: string;
+  customerId: string;
+  jobType: "execute_workflow" | "followup_check" | "responsibility_checkin";
+  status: "queued" | "running" | "completed" | "failed";
+  payload: Record<string, unknown>;
+  runAfter: string;
+  attempts: number;
+  lastError?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AuditLogEntry {

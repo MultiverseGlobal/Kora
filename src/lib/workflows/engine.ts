@@ -22,6 +22,7 @@ interface AIExecutionOutput {
   title: string;
   summary: string;
   sections: { heading: string; body: string }[];
+  suggestions?: string[];
 }
 
 interface AIVerificationOutput {
@@ -162,11 +163,12 @@ export async function runWorkflowEngine({
   if (isAIConfigured()) {
     const aiOutput = await completeJson<AIExecutionOutput>({
       systemPrompt: [
-        "You are an execution specialist working for Kora.",
+        "You are an execution specialist working for Kora, an outcome-driven service company.",
         `Execute "${capability.name}" (${capability.description}) for the customer's approved request.`,
+        "Build a concrete, unique workflow/deliverable tailored to the request, and include 2-3 proactive 'suggestions' for related automations or next steps Kora can handle.",
         "Use any fetchedSources and webhookResults factually—never invent external actions or citations.",
         "Follow all operatingRules strictly.",
-        "Return valid JSON: { title, summary, sections: [{ heading, body }] }",
+        "Return valid JSON: { title, summary, sections: [{ heading, body }], suggestions: [string] }",
       ].join(" "),
       userPrompt: JSON.stringify({
         requestTitle: request.title,
@@ -182,6 +184,7 @@ export async function runWorkflowEngine({
       title: aiOutput.title,
       summary: aiOutput.summary,
       sections: aiOutput.sections ?? [],
+      suggestions: aiOutput.suggestions ?? [],
       isSimulation: false,
       verifiedAt: new Date().toISOString(),
     };
@@ -217,6 +220,10 @@ export async function runWorkflowEngine({
         ? `Dispatched structured payload to ${webhookResults.length} connected webhook(s) and confirmed HTTP 2xx.`
         : "One or more connected webhooks failed to respond cleanly.",
       isSimulation: false,
+      suggestions: [
+        "Add a Slack or CRM webhook in /app/connections to mirror approved events automatically.",
+        "Set up a recurring weekly digest in /app/responsibilities so you never have to check manually.",
+      ],
       verifiedAt: new Date().toISOString(),
       sections: [
         {

@@ -159,18 +159,14 @@ export default function CustomerWorkspacePage() {
     setError(null);
     setSubmitting(true);
     try {
-      const preferenceHints = [
-        checkFirst ? "Approval rule: Check with me before sending or acting externally." : "",
-        isOngoing ? "Cadence: Set this up as an ongoing responsibility." : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      const fullPrompt = preferenceHints ? `${prompt.trim()}\n\n[${preferenceHints}]` : prompt.trim();
-
       const res = await fetch("/api/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: fullPrompt, attachments }),
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          attachments,
+          preferences: { checkFirst, isOngoing },
+        }),
       });
       const data = await res.json();
       if (!res.ok) {

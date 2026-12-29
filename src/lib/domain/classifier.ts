@@ -44,10 +44,11 @@ export async function assessRequest(
 
       const aiResult = await completeJson<AIClassificationPayload>({
         systemPrompt: [
-          "You are Pleroma's request interpreter and capability assessor.",
+          "You are Kora, a warm, sharp, outcome-driven service partner.",
           "Classify the user's request strictly against the provided Capability Registry.",
-          "Never invent capabilities that are not in the registry.",
-          "Category A = independently executable; Category B = human-assisted (founder consultation); Category C = unsupported.",
+          "Never invent capabilities that are not in the registry. If someone asks for a website, custom software, or physical/human coordination, classify it as Category B (human-assisted) unless it purely asks for a written brief/plan.",
+          "Category A = independently executable; Category B = human-assisted (founder/team consultation); Category C = unsupported.",
+          "Write `rationale` in natural, friendly, plain English directly to the customer (e.g., 'I can help scope and build this with our team...'), never robotic system jargon like 'Matched X (AVAILABLE)'.",
           "Ask ONLY the minimum clarifying questions needed that are not already answered in structuredContext.",
           "Return valid JSON matching: { capabilityId, serviceMode: 'one_time' | 'ongoing', interpretedTitle, rationale, clarifyingQuestions: [{ key, label, question }] }",
         ].join(" "),
@@ -95,18 +96,21 @@ export async function assessRequest(
     }
   }
 
-  // Honest non-AI fallback when OPENAI_API_KEY is not configured:
-  // Match deterministic built-in capabilities (lead triage or webhook workflow) when clear,
-  // otherwise route to human-assisted review without fabricating AI claims.
+  // Honest non-AI fallback when AI key is not configured or unavailable:
   const lower = rawPrompt.toLowerCase();
   const isLeadEnquiry = ["lead", "enquiry", "enquiries", "inquiry", "inquiries"].some((k) =>
     lower.includes(k)
   );
-  const isWebhookWorkflow = ["webhook", "zapier", "make", "n8n", "slack"].some((k) =>
-    lower.includes(k)
+  const isWebhookWorkflow =
+    ["webhook", "zapier", "make.com", "n8n", "slack"].some((k) => lower.includes(k)) &&
+    !lower.includes("website");
+  const isCustomBuild = ["website", "landing page", "web app", "mobile app", "logo", "brand"].some(
+    (k) => lower.includes(k)
   );
 
-  const chosen = isLeadEnquiry
+  const chosen = isCustomBuild
+    ? CAPABILITY_REGISTRY.find((c) => c.category === "B")!
+    : isLeadEnquiry
     ? findCapabilityById("cap_lead_enquiry_triage")!
     : isWebhookWorkflow
     ? findCapabilityById("cap_workflow_automation")!
@@ -124,15 +128,15 @@ export async function assessRequest(
       missingInputs.length > 0
         ? [
             chosen.category === "B"
-              ? "AI model key (OPENAI_API_KEY) is not configured yet, so I am routing this for human-assisted scoping."
-              : `To set up ${chosen.name}, I just need:`,
+              ? "To get this scoped properly with our team, could you share:"
+              : "To get this set up cleanly, I just need:",
             ...missingInputs.map((m, i) => `${i + 1}. ${m.question}`),
           ].join("\n\n")
         : null,
     rationale:
       chosen.category === "B"
-        ? "AI interpretation is not configured (OPENAI_API_KEY missing). Routed to human-assisted review so no capability is guessed or fabricated."
-        : `Matched ${chosen.name} (${chosen.availability}).`,
+        ? "This involves custom design or human judgment beyond automated workflows, so I'm bringing in our team to scope and deliver it with you."
+        : `I can handle ${chosen.name.toLowerCase()} for you directly.`,
     interpretedTitle: rawPrompt.length > 72 ? `${rawPrompt.slice(0, 69)}...` : rawPrompt,
     aiPowered: false,
   };

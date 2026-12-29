@@ -350,9 +350,13 @@ export default function RequestDetailPage({
                 }`}
               >
                 <p className="mb-1 font-mono text-[10px] uppercase tracking-wider opacity-60">
-                  {m.senderType}
+                  {m.senderType === "pleroma"
+                    ? "Kora"
+                    : m.senderType === "customer"
+                    ? "You"
+                    : m.senderType}
                 </p>
-                {m.content}
+                {m.content.replace(/\n*\[(?:Approval rule|Cadence):[^\]]+\]/g, "").trim()}
               </div>
             ))}
           </div>

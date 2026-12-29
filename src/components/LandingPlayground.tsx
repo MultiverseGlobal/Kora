@@ -11,7 +11,10 @@ import {
   Building2,
   Check,
   ChevronDown,
+  Dices,
+  GitBranch,
   Lock,
+  Rocket,
   ShieldCheck,
   User,
   Webhook,
@@ -193,10 +196,50 @@ const QUICK_IDEAS = [
   "Plan a personal move & checklist",
 ];
 
+const LUCKY_OUTCOMES = [
+  "Triage my incoming sales enquiries, qualify serious buyers, and draft warm replies for my sign-off.",
+  "Turn my messy weekly team notes into a clean client status brief with owners and deadlines.",
+  "Research 5 competing agencies in my niche and summarize their pricing and positioning gaps.",
+  "Build a 14-day launch checklist for my new service with verification steps.",
+];
+
+const STORY_STEPS = [
+  {
+    id: "describe",
+    title: "Start with your own words",
+    desc: "Describe the outcome you want in plain language—no workflows, forms, or technical setup.",
+    icon: Dices,
+    previewBadge: "01 · INTAKE",
+    previewPrompt: "\"Keep up with my catering enquiries and draft warm replies.\"",
+    previewSub: "Kora extracts objective, channel, and cadence automatically.",
+  },
+  {
+    id: "remix",
+    title: "Review, tweak & seal the plan",
+    desc: "See exact scope, inclusions, permissions, and price before anything runs. Tweak any line inline.",
+    icon: GitBranch,
+    previewBadge: "02 · PROPOSAL & APPROVAL",
+    previewPrompt: "Level 1 Authority · Check with me before sending",
+    previewSub: "Execution stays locked until you tap Approve.",
+  },
+  {
+    id: "deliver",
+    title: "Get the verified outcome",
+    desc: "Kora executes via connected apps, durable workflows, or human specialists—then verifies every criterion.",
+    icon: Rocket,
+    previewBadge: "03 · VERIFIED DELIVERY",
+    previewPrompt: "3/3 acceptance checks passed · Ready to use",
+    previewSub: "Copy deliverables, accept work, or set it to run weekly.",
+  },
+];
+
 export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
   const router = useRouter();
   const rootRef = useRef<HTMLElement>(null);
   const [heroPrompt, setHeroPrompt] = useState("");
+  const [bottomPrompt, setBottomPrompt] = useState("");
+  const [luckyIdx, setLuckyIdx] = useState(0);
+  const [storyIdx, setStoryIdx] = useState(0);
   const [koraSpeech, setKoraSpeech] = useState(
     "You have things to do. We've got things handled."
   );
@@ -233,7 +276,19 @@ export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
     const target = heroPrompt.trim()
       ? `/app?draft=${encodeURIComponent(heroPrompt.trim())}`
       : "/app";
-    router.push(isLoggedIn ? target : "/login");
+    router.push(isLoggedIn ? target : `/login?next=${encodeURIComponent(target)}`);
+  }
+
+  function handleSurpriseMe() {
+    const next = LUCKY_OUTCOMES[luckyIdx % LUCKY_OUTCOMES.length];
+    setHeroPrompt(next);
+    setLuckyIdx((prev) => prev + 1);
+    setKoraSpeech("Ooh, good one. Hit Start and I'll scope it right away.");
+  }
+
+  function launchDraft(draftText: string) {
+    const target = `/app?draft=${encodeURIComponent(draftText)}`;
+    router.push(isLoggedIn ? target : `/signup?draft=${encodeURIComponent(draftText)}`);
   }
 
   return (
@@ -271,15 +326,23 @@ export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
         {/* Direct Outcome Input */}
         <form
           onSubmit={handleHeroSubmit}
-          className="gsap-hero-item mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-2xl border border-[#D8D5CC] bg-white p-2 shadow-[0_6px_24px_rgba(17,17,16,0.06)] transition-shadow focus-within:border-[#111110]"
+          className="gsap-hero-item mx-auto mt-8 flex max-w-2xl flex-wrap items-center gap-2 rounded-2xl border border-[#D8D5CC] bg-white p-2 shadow-[0_6px_24px_rgba(17,17,16,0.06)] transition-shadow focus-within:border-[#111110]"
         >
           <input
             type="text"
             value={heroPrompt}
             onChange={(e) => setHeroPrompt(e.target.value)}
             placeholder="Tell Kora what you want off your plate..."
-            className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-[#111110] placeholder:text-slate-400 focus:outline-none"
+            className="min-w-[200px] flex-1 bg-transparent px-3.5 py-2.5 text-sm text-[#111110] placeholder:text-slate-400 focus:outline-none"
           />
+          <button
+            type="button"
+            onClick={handleSurpriseMe}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] px-3.5 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#111110]/30 hover:text-[#111110]"
+          >
+            <Dices className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Surprise me</span>
+          </button>
           <motion.button
             whileTap={{ scale: 0.96 }}
             type="submit"
@@ -519,22 +582,160 @@ export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
           {USE_CASES[audience].map((item) => (
             <div
               key={item.title}
-              className="rounded-2xl border border-[#E6E4DD] bg-white p-6"
+              className="group flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-white p-6 transition-all hover:border-[#111110]/30 hover:shadow-[0_6px_22px_rgba(17,17,16,0.05)]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                  {item.type}
-                </span>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] text-emerald-800">
-                  {item.status}
-                </span>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    {item.type}
+                  </span>
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] text-emerald-800">
+                    {item.status}
+                  </span>
+                </div>
+                <h3 className="mt-2 font-display text-lg font-semibold text-[#111110]">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.desc}</p>
               </div>
-              <h3 className="mt-2 font-display text-lg font-semibold text-[#111110]">
-                {item.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.desc}</p>
+              <button
+                type="button"
+                onClick={() => launchDraft(`${item.title}: ${item.desc}`)}
+                className="mt-4 inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-semibold text-[#111110] underline decoration-[#D8D5CC] underline-offset-4 group-hover:decoration-[#111110]"
+              >
+                Try this outcome <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* 4B. Vibe-Code Inspired 3-Step Interactive Scrollytelling Rail */}
+      <section className="mt-20 grid items-center gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-emerald-700">
+            Zero-friction flow
+          </p>
+          <div className="space-y-5">
+            {STORY_STEPS.map((st, idx) => {
+              const Icon = st.icon;
+              const isActive = storyIdx === idx;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStoryIdx(idx)}
+                  className={`block w-full cursor-pointer text-left transition-opacity ${
+                    isActive ? "opacity-100" : "opacity-45 hover:opacity-75"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <Icon
+                      className={`mt-1 h-5 w-5 shrink-0 ${
+                        isActive ? "text-emerald-600" : "text-slate-400"
+                      }`}
+                    />
+                    <div>
+                      <h3 className="font-display text-xl font-medium text-[#111110]">
+                        {st.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-600">{st.desc}</p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-7">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={STORY_STEPS[storyIdx].id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
+              className="relative overflow-hidden rounded-3xl border border-[#252730] bg-[#121317] p-8 text-white shadow-[0_20px_50px_rgba(17,17,16,0.16)] sm:p-10"
+            >
+              <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl" />
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-emerald-400">
+                  {STORY_STEPS[storyIdx].previewBadge}
+                </span>
+                <KoraCharacter
+                  state={storyIdx === 0 ? "intake" : storyIdx === 1 ? "proposed" : "completed"}
+                  size={52}
+                  trackCursor={false}
+                />
+              </div>
+              <p className="mt-6 font-display text-2xl font-normal leading-snug text-white">
+                {STORY_STEPS[storyIdx].previewPrompt}
+              </p>
+              <p className="mt-3 text-sm text-slate-300">{STORY_STEPS[storyIdx].previewSub}</p>
+              <div className="mt-8 flex items-center gap-2">
+                {STORY_STEPS.map((st, idx) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStoryIdx(idx)}
+                    aria-label={`Step ${idx + 1}`}
+                    className={`h-1.5 cursor-pointer rounded-full transition-all ${
+                      storyIdx === idx ? "w-8 bg-emerald-400" : "w-3 bg-white/20"
+                    }`}
+                  />
+                ))}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </section>
+
+      {/* 4C. Vibe-Code Inspired Dark Obsidian Prompt Launchpad */}
+      <section className="relative mt-20 overflow-hidden rounded-3xl border border-[#252730] bg-[#121317] px-6 py-14 text-center text-white sm:px-12">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-64 w-96 -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl" />
+        <div className="relative mx-auto max-w-2xl">
+          <h2 className="font-display text-3xl font-normal tracking-tight text-white sm:text-5xl">
+            Bring your next outcome to life.
+          </h2>
+          <p className="mt-3 text-sm text-slate-300">
+            Describe what you want handled in a sentence or two. Kora takes it from there.
+          </p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              launchDraft(bottomPrompt.trim() || QUICK_IDEAS[0]);
+            }}
+            className="mt-8 flex flex-col gap-3 rounded-2xl border border-white/15 bg-[#1C1E24] p-3 text-left sm:flex-row sm:items-end"
+          >
+            <textarea
+              rows={2}
+              value={bottomPrompt}
+              onChange={(e) => setBottomPrompt(e.target.value)}
+              placeholder="Describe the outcome you want handled..."
+              className="w-full flex-1 resize-none bg-transparent px-2 py-1 text-sm text-white placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-[#111110] transition hover:bg-emerald-100"
+            >
+              Hand to Kora <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {QUICK_IDEAS.map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                onClick={() => launchDraft(idea)}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs text-slate-200 transition hover:border-emerald-400/50 hover:text-white"
+              >
+                {idea} &rarr;
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 

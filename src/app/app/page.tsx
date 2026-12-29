@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Clock, Eye, Paperclip, ShieldCheck, Repeat } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Dices, Eye, Paperclip, ShieldCheck, Repeat } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
@@ -327,6 +327,21 @@ export default function CustomerWorkspacePage() {
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {checkFirst ? "Check with me first" : "Follow my rules"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const pick =
+                    OUTCOME_PLAYBOOKS[
+                      Math.floor(Math.random() * OUTCOME_PLAYBOOKS.length)
+                    ];
+                  handleRemixPlaybook(pick);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[#111110]/30 hover:text-[#111110]"
+              >
+                <Dices className="h-3.5 w-3.5 text-emerald-600" />
+                Surprise me
               </button>
 
               <button

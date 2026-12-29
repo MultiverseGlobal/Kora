@@ -86,44 +86,21 @@ export default function LoginPage() {
             </label>
             <input
               type="password"
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Required when Supabase is connected"
+              placeholder="••••••••"
               className="mt-1.5 w-full rounded-md border border-[#141413]/20 bg-[#F8F7F4] px-3 py-2 text-sm text-[#141413] focus:border-[#1B4332] focus:bg-white focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-[#1B4332] py-2.5 text-sm font-medium text-[#F8F7F4] transition-colors hover:bg-[#143326] disabled:opacity-50"
+            className="w-full cursor-pointer rounded-md bg-[#1B4332] py-2.5 text-sm font-medium text-[#F8F7F4] transition-colors hover:bg-[#143326] disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
-
-        <div className="mt-6 border-t border-[#141413]/10 pt-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-[#57554E]">
-            Local Dev Quick Access (Demo Mode Only)
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => submitLogin("customer@pleroma.local")}
-              className="rounded-md border border-[#141413]/15 bg-[#F8F7F4] px-3 py-2 text-xs font-medium text-[#141413] transition-colors hover:bg-[#F1EFEA]"
-            >
-              Customer Session
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => submitLogin("founder@pleroma.local")}
-              className="rounded-md border border-[#141413]/15 bg-[#F8F7F4] px-3 py-2 text-xs font-medium text-[#141413] transition-colors hover:bg-[#F1EFEA]"
-            >
-              Founder Session
-            </button>
-          </div>
-        </div>
 
         <p className="mt-6 text-center text-sm text-[#57554E]">
           New to {BRAND.companyName}?{" "}

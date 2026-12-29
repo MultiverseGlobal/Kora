@@ -1,10 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ExternalLink, PlugZap } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { AuthorityLevel, ConnectionItem } from "@/types/domain";
+
+interface QuickApp {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+}
+
+interface IntegrationStatus {
+  oauth: {
+    composioConfigured: boolean;
+    nangoConfigured: boolean;
+    activePrimary: string;
+    fallbackChain: string[];
+  };
+  durable: {
+    inngestConfigured: boolean;
+    triggerConfigured: boolean;
+    activePrimary: string;
+    fallbackChain: string[];
+  };
+  apps: QuickApp[];
+}
 
 const AUTHORITY_LABELS: Record<AuthorityLevel, string> = {
   ask_before_acting: "Level 1 · Ask before acting",
@@ -15,6 +38,9 @@ const AUTHORITY_LABELS: Record<AuthorityLevel, string> = {
 export default function ConnectionsPage() {
   const router = useRouter();
   const [connections, setConnections] = useState<ConnectionItem[]>([]);
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+  const [connectingSlug, setConnectingSlug] = useState<string | null>(null);
   const [provider, setProvider] = useState("");
   const [accountLabel, setAccountLabel] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -25,18 +51,47 @@ export default function ConnectionsPage() {
   const [testingId, setTestingId] = useState<string | null>(null);
 
   async function load() {
-    const res = await fetch("/api/connections");
+    const [res, oauthRes] = await Promise.all([
+      fetch("/api/connections"),
+      fetch("/api/connections/oauth"),
+    ]);
     if (res.status === 401) {
       router.push("/login");
       return;
     }
     const data = await res.json();
     setConnections(data.connections ?? []);
+    if (oauthRes.ok) {
+      setIntegrationStatus(await oauthRes.json());
+    }
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  async function handleOAuthConnect(appSlug: string) {
+    setOauthNotice(null);
+    setConnectingSlug(appSlug);
+    try {
+      const res = await fetch("/api/connections/oauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appSlug }),
+      });
+      const data = await res.json();
+      if (res.ok && data.connectUrl) {
+        window.location.href = data.connectUrl;
+        return;
+      }
+      setOauthNotice(
+        data.error ??
+          "Could not start OAuth session. Add COMPOSIO_API_KEY or NANGO_SECRET_KEY in .env.local, or use a Webhook connection below."
+      );
+    } finally {
+      setConnectingSlug(null);
+    }
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -92,10 +147,70 @@ export default function ConnectionsPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-8">
+        {/* OAuth App Hands & Fallback Status */}
+        {integrationStatus && (
+          <section className="rounded-2xl border border-[#E6E4DD] bg-white p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl font-bold text-[#111110]">
+                  Connected Apps &amp; Hands
+                </h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  Give {BRAND.mascot.name} permission to act inside your tools. Uses automatic
+                  provider fallback so workflows never depend on a single vendor.
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1 font-mono text-[11px] text-slate-500">
+                <span>
+                  OAuth: {integrationStatus.oauth.fallbackChain.join(" -> ")}
+                </span>
+                <span>
+                  Jobs: {integrationStatus.durable.fallbackChain.join(" -> ")}
+                </span>
+              </div>
+            </div>
+
+            {oauthNotice && (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                {oauthNotice}
+              </div>
+            )}
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {integrationStatus.apps.map((app) => (
+                <div
+                  key={app.slug}
+                  className="flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#111110]">{app.name}</span>
+                      <span className="font-mono text-[10px] uppercase text-slate-400">
+                        {app.category}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">{app.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={connectingSlug === app.slug}
+                    onClick={() => handleOAuthConnect(app.slug)}
+                    className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D8D5CC] bg-white px-3 py-1.5 text-xs font-semibold text-[#111110] hover:border-[#111110] disabled:opacity-50"
+                  >
+                    <PlugZap className="h-3.5 w-3.5" />
+                    {connectingSlug === app.slug ? "Connecting..." : `Connect ${app.name}`}
+                    <ExternalLink className="h-3 w-3 opacity-60" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="font-display text-2xl font-bold text-slate-900">
-            Connections &amp; Authority Levels
-          </h1>
+          <h2 className="font-display text-xl font-bold text-slate-900">
+            Custom Webhook &amp; Authority Levels
+          </h2>
           <p className="mt-1 text-sm text-slate-600">
             Register external accounts or permission scopes and control whether {BRAND.companyName} asks
             before acting, works within rules, or manages an ongoing responsibility.

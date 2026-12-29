@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listDueJobs, recordAuditLog, saveJob } from "@/lib/store/repository";
+import { getDurableEngineStatus } from "@/lib/workflows/durable";
 
 /**
  * Durable Background Job Runner.
@@ -49,5 +50,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, processed });
+  return NextResponse.json({ ok: true, processed, durable: getDurableEngineStatus() });
 }

@@ -15,7 +15,22 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     if (!user || !user.email) return null;
 
     const existing = await getProfileById(user.id);
-    if (existing) return existing;
+    if (existing) {
+      return {
+        ...existing,
+        accountType:
+          existing.accountType ??
+          (user.user_metadata?.account_type as UserProfile["accountType"]) ??
+          "personal",
+        defaultAuthorityLevel:
+          existing.defaultAuthorityLevel ??
+          (user.user_metadata?.default_authority_level as UserProfile["defaultAuthorityLevel"]) ??
+          "ask_before_acting",
+        onboardingCompleted: Boolean(
+          existing.onboardingCompleted || user.user_metadata?.onboarding_completed
+        ),
+      };
+    }
 
     const founderEmail = process.env.PLEROMA_FOUNDER_EMAIL?.toLowerCase();
     const role =
@@ -26,6 +41,12 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
       email: user.email,
       fullName: (user.user_metadata?.full_name as string) || user.email.split("@")[0],
       companyName: (user.user_metadata?.company_name as string) || undefined,
+      accountType:
+        (user.user_metadata?.account_type as UserProfile["accountType"]) || "personal",
+      defaultAuthorityLevel:
+        (user.user_metadata?.default_authority_level as UserProfile["defaultAuthorityLevel"]) ||
+        "ask_before_acting",
+      onboardingCompleted: Boolean(user.user_metadata?.onboarding_completed),
       role,
       createdAt: new Date().toISOString(),
     });

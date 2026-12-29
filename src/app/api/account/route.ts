@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import {
   listOrganizationsForUser,
   recordAuditLog,
@@ -58,16 +59,33 @@ export async function PATCH(req: Request) {
         parsed.data.onboardingCompleted ?? user.onboardingCompleted ?? false,
     });
 
+    if (isSupabaseServerConfigured()) {
+      const supabase = await createSupabaseServerClient();
+      await supabase.auth.updateUser({
+        data: {
+          full_name: updatedUser.fullName,
+          company_name: updatedUser.companyName ?? null,
+          account_type: updatedUser.accountType,
+          default_authority_level: updatedUser.defaultAuthorityLevel,
+          onboarding_completed: Boolean(updatedUser.onboardingCompleted),
+        },
+      });
+    }
+
     let createdOrg: Organization | null = null;
     if (parsed.data.newOrganization) {
-      createdOrg = await saveOrganization({
-        id: crypto.randomUUID(),
-        name: parsed.data.newOrganization.name,
-        industry: parsed.data.newOrganization.industry,
-        country: parsed.data.newOrganization.country,
-        ownerId: user.id,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        createdOrg = await saveOrganization({
+          id: crypto.randomUUID(),
+          name: parsed.data.newOrganization.name,
+          industry: parsed.data.newOrganization.industry,
+          country: parsed.data.newOrganization.country,
+          ownerId: user.id,
+          createdAt: new Date().toISOString(),
+        });
+      } catch {
+        // Non-fatal if organizations table is not yet migrated
+      }
     }
 
     await recordAuditLog({

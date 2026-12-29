@@ -125,7 +125,7 @@ export async function getProfileByEmail(email: string): Promise<UserProfile | nu
 export async function upsertProfile(profile: UserProfile): Promise<UserProfile> {
   if (isSupabaseServerConfigured()) {
     const supabase = await createSupabaseServerClient();
-    await supabase.from("profiles").upsert({
+    const { error } = await supabase.from("profiles").upsert({
       id: profile.id,
       email: profile.email,
       full_name: profile.fullName,
@@ -135,6 +135,16 @@ export async function upsertProfile(profile: UserProfile): Promise<UserProfile> 
       onboarding_completed: Boolean(profile.onboardingCompleted),
       role: profile.role,
     });
+    if (error) {
+      // Fallback if 0002_v1_alignment columns are not yet migrated in Supabase
+      await supabase.from("profiles").upsert({
+        id: profile.id,
+        email: profile.email,
+        full_name: profile.fullName,
+        company_name: profile.companyName ?? null,
+        role: profile.role,
+      });
+    }
     return profile;
   }
   const db = readDb();

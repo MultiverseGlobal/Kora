@@ -33,11 +33,13 @@ export default function OnboardingPage() {
     useState<AuthorityLevel>("ask_before_acting");
   const [firstOutcome, setFirstOutcome] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function finishOnboarding() {
+    setError(null);
     setSaving(true);
     try {
-      await fetch("/api/account", {
+      const accRes = await fetch("/api/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -54,6 +56,16 @@ export default function OnboardingPage() {
               : undefined,
         }),
       });
+
+      if (accRes.status === 401) {
+        router.push("/login");
+        return;
+      }
+      if (!accRes.ok) {
+        const errData = await accRes.json().catch(() => ({}));
+        setError(errData.error ?? "Could not save onboarding details. Please try again.");
+        return;
+      }
 
       if (firstOutcome.trim()) {
         const reqRes = await fetch("/api/requests", {
@@ -118,6 +130,11 @@ export default function OnboardingPage() {
 
         {/* Clean Right Canvas */}
         <div className="flex flex-col justify-center p-8 sm:p-10 md:col-span-7">
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              {error}
+            </div>
+          )}
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { createSupabaseDbClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import {
   AuditLogEntry,
   BackgroundJob,
@@ -80,7 +80,7 @@ function writeDb(db: LocalDbSchema): void {
 
 export async function getProfileById(id: string): Promise<UserProfile | null> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
     if (!data) return null;
     return {
@@ -100,7 +100,7 @@ export async function getProfileById(id: string): Promise<UserProfile | null> {
 
 export async function getProfileByEmail(email: string): Promise<UserProfile | null> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("profiles")
       .select("*")
@@ -124,7 +124,7 @@ export async function getProfileByEmail(email: string): Promise<UserProfile | nu
 
 export async function upsertProfile(profile: UserProfile): Promise<UserProfile> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { error } = await supabase.from("profiles").upsert({
       id: profile.id,
       email: profile.email,
@@ -184,7 +184,7 @@ function mapRequestRow(r: Record<string, unknown>): ServiceRequest {
 
 export async function listRequestsForCustomer(customerId: string): Promise<ServiceRequest[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("requests")
       .select("*")
@@ -199,7 +199,7 @@ export async function listRequestsForCustomer(customerId: string): Promise<Servi
 
 export async function listAllRequests(): Promise<ServiceRequest[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("requests")
       .select("*")
@@ -217,7 +217,7 @@ export async function getRequestBundle(requestId: string): Promise<{
   timeline: RequestTimelineEvent[];
 } | null> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const [{ data: reqRow }, { data: msgRows }, { data: propRow }, { data: runRows }, { data: eventRows }] =
       await Promise.all([
         supabase.from("requests").select("*").eq("id", requestId).maybeSingle(),
@@ -320,8 +320,8 @@ export async function getRequestBundle(requestId: string): Promise<{
 
 export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.from("requests").upsert({
+    const supabase = await createSupabaseDbClient();
+    const { error } = await supabase.from("requests").upsert({
       id: req.id,
       customer_id: req.customerId,
       title: req.title,
@@ -341,6 +341,26 @@ export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> 
       accepted_at: req.acceptedAt ?? null,
       updated_at: req.updatedAt,
     });
+    if (error) {
+      // Fallback if 0002_v1_alignment columns are not yet migrated
+      const { error: fallbackErr } = await supabase.from("requests").upsert({
+        id: req.id,
+        customer_id: req.customerId,
+        title: req.title,
+        raw_prompt: req.rawPrompt,
+        status: req.status,
+        capability_category: req.capabilityCategory,
+        capability_id: req.capabilityId,
+        service_mode: req.serviceMode,
+        structured_context: req.structuredContext,
+        deliverable: req.deliverable ?? null,
+        completion_summary: req.completionSummary ?? null,
+        updated_at: req.updatedAt,
+      });
+      if (fallbackErr) {
+        throw new Error(`Failed to save request: ${fallbackErr.message}`);
+      }
+    }
     return req;
   }
   const db = readDb();
@@ -353,7 +373,7 @@ export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> 
 
 export async function addMessage(msg: RequestMessage): Promise<RequestMessage> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("request_messages").insert({
       id: msg.id,
       request_id: msg.requestId,
@@ -371,8 +391,8 @@ export async function addMessage(msg: RequestMessage): Promise<RequestMessage> {
 
 export async function saveProposal(proposal: ServiceProposal): Promise<ServiceProposal> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.from("proposals").upsert({
+    const supabase = await createSupabaseDbClient();
+    const { error } = await supabase.from("proposals").upsert({
       id: proposal.id,
       request_id: proposal.requestId,
       scope_summary: proposal.scopeSummary,
@@ -394,6 +414,22 @@ export async function saveProposal(proposal: ServiceProposal): Promise<ServicePr
       approved_by: proposal.approvedBy ?? null,
       payment_status: proposal.paymentStatus,
     });
+    if (error) {
+      await supabase.from("proposals").upsert({
+        id: proposal.id,
+        request_id: proposal.requestId,
+        scope_summary: proposal.scopeSummary,
+        approach_steps: proposal.approachSteps,
+        estimated_time: proposal.estimatedTime,
+        required_permissions: proposal.requiredPermissions,
+        commercial_model: proposal.commercialModel,
+        price_display: proposal.priceDisplay,
+        approval_status: proposal.approvalStatus,
+        approved_at: proposal.approvedAt ?? null,
+        approved_by: proposal.approvedBy ?? null,
+        payment_status: proposal.paymentStatus,
+      });
+    }
     return proposal;
   }
   const db = readDb();
@@ -406,7 +442,7 @@ export async function saveProposal(proposal: ServiceProposal): Promise<ServicePr
 
 export async function saveExecutionRun(run: ExecutionRun): Promise<ExecutionRun> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("execution_runs").upsert({
       id: run.id,
       request_id: run.requestId,
@@ -431,7 +467,7 @@ export async function saveExecutionRun(run: ExecutionRun): Promise<ExecutionRun>
 
 export async function saveEscalation(item: EscalationItem): Promise<EscalationItem> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("escalations").upsert({
       id: item.id,
       request_id: item.requestId,
@@ -453,7 +489,7 @@ export async function saveEscalation(item: EscalationItem): Promise<EscalationIt
 
 export async function listEscalations(): Promise<EscalationItem[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("escalations")
       .select("*")
@@ -476,7 +512,7 @@ export async function listResponsibilitiesForCustomer(
   customerId: string
 ): Promise<OngoingResponsibility[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("responsibilities")
       .select("*")
@@ -505,7 +541,7 @@ export async function listResponsibilitiesForCustomer(
 
 export async function listAllResponsibilities(): Promise<OngoingResponsibility[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("responsibilities")
       .select("*")
@@ -533,7 +569,7 @@ export async function saveResponsibility(
   item: OngoingResponsibility
 ): Promise<OngoingResponsibility> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("responsibilities").upsert({
       id: item.id,
       customer_id: item.customerId,
@@ -562,7 +598,7 @@ export async function addNotification(
   notification: CustomerNotification
 ): Promise<CustomerNotification> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("notifications").insert({
       id: notification.id,
       customer_id: notification.customerId,
@@ -583,7 +619,7 @@ export async function listNotificationsForCustomer(
   customerId: string
 ): Promise<CustomerNotification[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("notifications")
       .select("*")
@@ -611,7 +647,7 @@ export async function recordAuditLog(entry: Omit<AuditLogEntry, "id" | "createdA
     createdAt: new Date().toISOString(),
   };
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("audit_logs").insert({
       id: full.id,
       actor_id: full.actorId,
@@ -631,7 +667,7 @@ export async function recordAuditLog(entry: Omit<AuditLogEntry, "id" | "createdA
 
 export async function listAuditLogs(limit = 50): Promise<AuditLogEntry[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("audit_logs")
       .select("*")
@@ -664,7 +700,7 @@ export async function addTimelineEvent(
     createdAt: new Date().toISOString(),
   };
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("request_events").insert({
       id: full.id,
       request_id: full.requestId,
@@ -685,7 +721,7 @@ export async function addTimelineEvent(
 
 export async function listOrganizationsForUser(userId: string): Promise<Organization[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("organizations")
       .select("*")
@@ -705,7 +741,7 @@ export async function listOrganizationsForUser(userId: string): Promise<Organiza
 
 export async function saveOrganization(org: Organization): Promise<Organization> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("organizations").upsert({
       id: org.id,
       name: org.name,
@@ -729,7 +765,7 @@ export async function listConnectionsForCustomer(
   customerId: string
 ): Promise<ConnectionItem[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("connections")
       .select("*")
@@ -756,7 +792,7 @@ export async function listConnectionsForCustomer(
 
 export async function saveConnection(conn: ConnectionItem): Promise<ConnectionItem> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("connections").upsert({
       id: conn.id,
       customer_id: conn.customerId,
@@ -787,7 +823,7 @@ export async function listTimelineForCustomer(
   const requests = await listRequestsForCustomer(customerId);
   const reqIds = new Set(requests.map((r) => r.id));
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("request_events")
       .select("*")
@@ -814,7 +850,7 @@ export async function listTimelineForCustomer(
 
 export async function listEnquiriesForCustomer(customerId: string): Promise<LeadEnquiry[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("enquiries")
       .select("*")
@@ -846,7 +882,7 @@ export async function listEnquiriesForCustomer(customerId: string): Promise<Lead
 
 export async function saveEnquiry(item: LeadEnquiry): Promise<LeadEnquiry> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("enquiries").upsert({
       id: item.id,
       customer_id: item.customerId,
@@ -878,7 +914,7 @@ export async function saveEnquiry(item: LeadEnquiry): Promise<LeadEnquiry> {
 
 export async function listOperatingRules(customerId: string): Promise<OperatingRule[]> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("operating_rules")
       .select("*")
@@ -900,7 +936,7 @@ export async function listOperatingRules(customerId: string): Promise<OperatingR
 
 export async function saveOperatingRule(rule: OperatingRule): Promise<OperatingRule> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("operating_rules").upsert({
       id: rule.id,
       customer_id: rule.customerId,
@@ -920,7 +956,7 @@ export async function saveOperatingRule(rule: OperatingRule): Promise<OperatingR
 
 export async function deleteOperatingRule(customerId: string, ruleId: string): Promise<void> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase
       .from("operating_rules")
       .delete()
@@ -939,7 +975,7 @@ export async function deleteOperatingRule(customerId: string, ruleId: string): P
 
 export async function enqueueJob(job: BackgroundJob): Promise<BackgroundJob> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("background_jobs").insert({
       id: job.id,
       request_id: job.requestId ?? null,
@@ -962,7 +998,7 @@ export async function enqueueJob(job: BackgroundJob): Promise<BackgroundJob> {
 export async function listDueJobs(): Promise<BackgroundJob[]> {
   const nowIso = new Date().toISOString();
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     const { data } = await supabase
       .from("background_jobs")
       .select("*")
@@ -991,7 +1027,7 @@ export async function listDueJobs(): Promise<BackgroundJob[]> {
 
 export async function saveJob(job: BackgroundJob): Promise<BackgroundJob> {
   if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = await createSupabaseDbClient();
     await supabase.from("background_jobs").upsert({
       id: job.id,
       request_id: job.requestId ?? null,

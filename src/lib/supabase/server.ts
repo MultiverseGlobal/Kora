@@ -1,10 +1,27 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 export function isSupabaseServerConfigured(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
+}
+
+/**
+ * Returns a service-role Supabase client for server-verified repository writes
+ * when SUPABASE_SERVICE_ROLE_KEY is configured, bypassing RLS blocks on
+ * authenticated server routes that already enforce customerId ownership.
+ */
+export async function createSupabaseDbClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (url && serviceKey) {
+    return createClient(url, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+  }
+  return createSupabaseServerClient();
 }
 
 export async function createSupabaseServerClient() {

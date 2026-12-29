@@ -6,15 +6,16 @@ import { useRouter } from "next/navigation";
 import { Command as CommandIcon } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { CommandPalette } from "@/components/CommandPalette";
+import { KoraCharacter } from "@/components/KoraCharacter";
 import { UserProfile } from "@/types/domain";
 
 interface NavbarProps {
   user: UserProfile | null;
-  mode: "supabase" | "local_demo";
+  mode?: "supabase" | "local_demo";
   dark?: boolean;
 }
 
-export function Navbar({ user, mode, dark = false }: NavbarProps) {
+export function Navbar({ user, dark = false }: NavbarProps) {
   const router = useRouter();
   const [cmdOpen, setCmdOpen] = useState(false);
 
@@ -30,33 +31,14 @@ export function Navbar({ user, mode, dark = false }: NavbarProps) {
         className={`sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
           dark
             ? "border-white/10 bg-[#0B0F17]/80 text-white"
-            : "border-slate-200/80 bg-white/85 text-slate-900"
+            : "border-[#E6E4DD] bg-[#F9F8F5]/90 text-[#111110]"
         }`}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8">
-          <div className="flex items-center gap-3.5">
-            <Link href="/" className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
-              <span
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold shadow-sm ${
-                  dark
-                    ? "bg-gradient-to-br from-teal-400 to-emerald-500 text-slate-950"
-                    : "bg-slate-900 text-white"
-                }`}
-              >
-                {BRAND.monogram}
-              </span>
-              <span>{BRAND.companyName}</span>
-            </Link>
-            <span
-              className={`hidden rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider sm:inline-block ${
-                dark
-                  ? "border border-white/10 bg-white/5 text-slate-400"
-                  : "border border-slate-200 bg-slate-50 text-slate-500"
-              }`}
-            >
-              {mode === "supabase" ? "Live" : "Demo Mode"}
-            </span>
-          </div>
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3 sm:px-8">
+          <Link href="/" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+            <KoraCharacter state="discovery" size={30} trackCursor={false} />
+            <span>{BRAND.companyName}</span>
+          </Link>
 
           <nav
             className={`flex items-center gap-4 text-sm font-medium ${
@@ -66,10 +48,11 @@ export function Navbar({ user, mode, dark = false }: NavbarProps) {
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className={`hidden cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors sm:inline-flex ${
+              title="Command Palette (Ctrl+K)"
+              className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors sm:inline-flex ${
                 dark
                   ? "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
-                  : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
+                  : "border-[#E6E4DD] bg-white text-slate-500 hover:text-[#111110]"
               }`}
             >
               <CommandIcon className="h-3 w-3" />
@@ -78,37 +61,37 @@ export function Navbar({ user, mode, dark = false }: NavbarProps) {
 
             {user ? (
               <>
-                <Link href="/app" className={dark ? "hover:text-white" : "hover:text-slate-900"}>
+                <Link href="/app" className={dark ? "hover:text-white" : "hover:text-[#111110]"}>
                   Workspace
                 </Link>
                 <Link
                   href="/app/enquiries"
-                  className={dark ? "hover:text-white" : "hover:text-slate-900"}
+                  className={dark ? "hover:text-white" : "hover:text-[#111110]"}
                 >
                   Enquiries
                 </Link>
                 <Link
                   href="/app/responsibilities"
-                  className={dark ? "hover:text-white" : "hover:text-slate-900"}
+                  className={dark ? "hover:text-white" : "hover:text-[#111110]"}
                 >
                   Responsibilities
                 </Link>
                 {(user.role === "founder" || user.role === "operator") && (
                   <Link
                     href="/founder"
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
                       dark
-                        ? "border border-white/15 bg-white/10 text-white hover:bg-white/15"
-                        : "border border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200"
+                        ? "border-white/15 bg-white/10 text-white hover:bg-white/15"
+                        : "border-[#E6E4DD] bg-white text-[#111110] hover:bg-slate-50"
                     }`}
                   >
-                    Founder Console
+                    Founder
                   </Link>
                 )}
                 <button
                   onClick={handleLogout}
                   className={`cursor-pointer text-xs ${
-                    dark ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-900"
+                    dark ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-[#111110]"
                   }`}
                 >
                   Sign out
@@ -116,7 +99,7 @@ export function Navbar({ user, mode, dark = false }: NavbarProps) {
               </>
             ) : (
               <>
-                <Link href="/login" className={dark ? "hover:text-white" : "hover:text-slate-900"}>
+                <Link href="/login" className={dark ? "hover:text-white" : "hover:text-[#111110]"}>
                   Sign in
                 </Link>
                 <Link
@@ -124,7 +107,7 @@ export function Navbar({ user, mode, dark = false }: NavbarProps) {
                   className={`rounded-full px-4 py-1.5 text-sm font-medium transition-all ${
                     dark
                       ? "bg-white text-slate-950 hover:bg-slate-100"
-                      : "bg-slate-900 text-white hover:bg-slate-800"
+                      : "bg-[#111110] text-white hover:bg-slate-800"
                   }`}
                 >
                   Get started

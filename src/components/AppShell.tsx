@@ -77,9 +77,7 @@ export function AppShell({ user, children }: AppShellProps) {
               href="/"
               className="flex items-center gap-2.5 overflow-hidden text-base font-semibold tracking-tight text-[#111110]"
             >
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#111110] font-mono text-xs text-white">
-                {BRAND.monogram}
-              </span>
+              <KoraCharacter state="discovery" size={30} trackCursor={false} />
               {expanded && <span className="truncate">{BRAND.companyName}</span>}
             </Link>
 
@@ -229,9 +227,7 @@ export function AppShell({ user, children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-[#E6E4DD] bg-white/90 px-4 py-3 backdrop-blur-md md:hidden">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#111110] font-mono text-[11px] text-white">
-              {BRAND.monogram}
-            </span>
+            <KoraCharacter state="discovery" size={26} trackCursor={false} />
             {BRAND.companyName}
           </Link>
           <div className="flex items-center gap-3 text-xs font-medium text-slate-600">

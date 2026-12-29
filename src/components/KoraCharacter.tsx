@@ -252,7 +252,7 @@ export function KoraCharacter({
           fillOpacity="0.6"
         />
 
-        {/* Eyes Layer (Right eye peeks cheekily when peeking=true in privacy mode!) */}
+        {/* Eyes Layer (Both eyes peek over the ball-paws when peeking=true!) */}
         {isDiscreet && !peeking ? (
           <>
             <path d="M35 56H53" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
@@ -260,10 +260,13 @@ export function KoraCharacter({
           </>
         ) : isDiscreet && peeking ? (
           <>
-            <path d="M35 56H53" stroke="#111110" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="44" cy="56" r="10.5" fill="#FFFFFF" stroke="#111110" strokeWidth="3" />
+            <circle cx="46" cy="57" r="4.5" fill="#111110" />
+            <circle cx="47.5" cy="55" r="1.5" fill="#FFFFFF" />
+
             <circle cx="76" cy="56" r="10.5" fill="#FFFFFF" stroke="#111110" strokeWidth="3" />
-            <circle cx="78" cy="57.5" r="4.8" fill="#111110" />
-            <circle cx="79.5" cy="55.5" r="1.5" fill="#FFFFFF" />
+            <circle cx="78" cy="57" r="4.5" fill="#111110" />
+            <circle cx="79.5" cy="55" r="1.5" fill="#FFFFFF" />
           </>
         ) : blinking ? (
           <>
@@ -365,33 +368,35 @@ export function KoraCharacter({
           />
         )}
 
-        {/* Limbs / Ball-Paws: Round ball-paws jump up to cover eyes & peek cheekily */}
+        {/* Limbs / Ball-Paws: Both ball-paws cover eyes, then both drop down together to peek */}
         {isDiscreet ? (
           <g>
-            {/* Left ball-paw covering left eye */}
             <motion.circle
-              cx="44"
-              cy="55"
-              r="12"
+              cx="45"
+              cy="56"
+              r="11.5"
               fill={bodyFill}
               stroke="#111110"
               strokeWidth="3.2"
-              initial={prefersReducedMotion ? false : { cy: 82, scale: 0.7 }}
-              animate={{ cy: 55, scale: 1 }}
+              initial={prefersReducedMotion ? false : { cy: 84, scale: 0.7 }}
+              animate={{
+                cy: peeking ? 75 : 56,
+                cx: peeking ? 41 : 45,
+                scale: 1,
+              }}
               transition={{ type: "spring", stiffness: 360, damping: 20 }}
             />
-            {/* Right ball-paw covering right eye — slides down cheekily to peek! */}
             <motion.circle
-              cx="76"
-              cy="55"
-              r="12"
+              cx="75"
+              cy="56"
+              r="11.5"
               fill={bodyFill}
               stroke="#111110"
               strokeWidth="3.2"
-              initial={prefersReducedMotion ? false : { cy: 82, scale: 0.7 }}
+              initial={prefersReducedMotion ? false : { cy: 84, scale: 0.7 }}
               animate={{
-                cy: peeking ? 71 : 55,
-                cx: peeking ? 83 : 76,
+                cy: peeking ? 75 : 56,
+                cx: peeking ? 79 : 75,
                 scale: 1,
               }}
               transition={{ type: "spring", stiffness: 360, damping: 20 }}

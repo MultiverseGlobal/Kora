@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
+import { PasswordInput } from "@/components/PasswordInput";
+import { SocialAuthButtons } from "@/components/SocialAuthButtons";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -84,13 +86,10 @@ export default function LoginPage() {
             <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
               Password
             </label>
-            <input
-              type="password"
-              required
+            <PasswordInput
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 w-full rounded-md border border-[#141413]/20 bg-[#F8F7F4] px-3 py-2 text-sm text-[#141413] focus:border-[#1B4332] focus:bg-white focus:outline-none"
+              onChange={setPassword}
+              autoComplete="current-password"
             />
           </div>
           <button
@@ -101,6 +100,14 @@ export default function LoginPage() {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#E6E4DD]" />
+          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">or</span>
+          <div className="h-px flex-1 bg-[#E6E4DD]" />
+        </div>
+
+        <SocialAuthButtons onError={setError} />
 
         <p className="mt-6 text-center text-sm text-[#57554E]">
           New to {BRAND.companyName}?{" "}

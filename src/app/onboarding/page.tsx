@@ -3,15 +3,24 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Building2, Check, Shield, Sparkles, User } from "lucide-react";
+import { ArrowRight, Building2, Check, User } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
 import { AuthorityLevel } from "@/types/domain";
 
 const STARTER_SERVICES = [
-  "Handle incoming customer enquiries and draft timely replies",
-  "Create an operational action brief for my weekly team reporting",
-  "Organize a personal project checklist and research plan",
+  {
+    label: "Manage incoming enquiries & draft replies",
+    prompt: "Handle incoming customer enquiries and draft timely replies for my approval.",
+  },
+  {
+    label: "Build a weekly operational brief",
+    prompt: "Create an operational action brief for my weekly team reporting.",
+  },
+  {
+    label: "Organize a project & research plan",
+    prompt: "Organize a structured project checklist and research plan.",
+  },
 ];
 
 export default function OnboardingPage() {
@@ -71,17 +80,17 @@ export default function OnboardingPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F9F8F5] px-4 py-12">
-      <div className="grid w-full max-w-4xl gap-8 rounded-3xl border border-[#E6E4DD] bg-white p-7 shadow-[0_10px_36px_rgba(17,17,16,0.05)] sm:p-10 md:grid-cols-12">
-        {/* Left Companion Rail: Kora Working Beside You */}
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-6 md:col-span-5">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#E6E4DD] bg-white shadow-[0_12px_40px_rgba(17,17,16,0.06)] md:grid-cols-12">
+        {/* Flush Companion Panel (no nested card-in-card) */}
+        <div className="flex flex-col justify-between border-b border-[#E6E4DD] bg-[#F4F2EC] p-8 md:col-span-5 md:border-b-0 md:border-r">
           <div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-              {BRAND.companyName} &middot; Step {step} of 3
+            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              {BRAND.companyName} &middot; {step} / 3
             </span>
-            <div className="mt-5 flex justify-center">
+            <div className="mt-8 flex justify-center">
               <KoraCharacter
                 state={step === 3 ? "completed" : step === 2 ? "clarifying" : "onboarding"}
-                size={112}
+                size={116}
               />
             </div>
             <AnimatePresence mode="wait">
@@ -90,32 +99,25 @@ export default function OnboardingPage() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="mt-5 text-sm leading-relaxed text-slate-700"
+                className="mt-6 text-sm leading-relaxed text-slate-700"
               >
                 {step === 1 &&
                   `I'm ${BRAND.mascot.name}. Tell me whether I'm helping you personally or running work for a business—then we'll kick off your first service.`}
                 {step === 2 &&
-                  "Give me your business name so I can tailor proposals, replies, and operating memory to how you work."}
+                  "Give me your business name so proposals, replies, and operating memory match how you actually work."}
                 {step === 3 &&
-                  "Pick your control level and hand me one real thing sitting on your plate. I'll take it from there."}
+                  "Set how closely you want me to check in, then hand me one real thing sitting on your plate."}
               </motion.p>
             </AnimatePresence>
           </div>
 
-          <div className="mt-6 flex gap-1.5">
-            {[1, 2, 3].map((n) => (
-              <span
-                key={n}
-                className={`h-1.5 flex-1 rounded-full transition-all ${
-                  n <= step ? "bg-[#111110]" : "bg-slate-200"
-                }`}
-              />
-            ))}
-          </div>
+          <p className="mt-8 font-mono text-[11px] text-slate-500">
+            In control—without managing the work.
+          </p>
         </div>
 
-        {/* Right Interactive Step */}
-        <div className="flex flex-col justify-center md:col-span-7">
+        {/* Clean Right Canvas */}
+        <div className="flex flex-col justify-center p-8 sm:p-10 md:col-span-7">
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div
@@ -123,14 +125,14 @@ export default function OnboardingPage() {
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
-                className="space-y-5"
+                className="space-y-6"
               >
                 <div>
                   <h1 className="font-display text-2xl font-bold text-[#111110]">
                     How are we working together?
                   </h1>
                   <p className="mt-1 text-sm text-slate-500">
-                    You can always switch or add organizations later.
+                    You can switch or add organizations anytime.
                   </p>
                 </div>
 
@@ -172,7 +174,7 @@ export default function OnboardingPage() {
                   </button>
                 </div>
 
-                <div className="flex justify-end pt-2">
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => setStep(accountType === "business" ? 2 : 3)}
@@ -190,7 +192,7 @@ export default function OnboardingPage() {
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
-                className="space-y-4"
+                className="space-y-5"
               >
                 <div>
                   <h1 className="font-display text-2xl font-bold text-[#111110]">
@@ -251,69 +253,68 @@ export default function OnboardingPage() {
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
-                className="space-y-5"
+                className="space-y-6"
               >
                 <div>
                   <h1 className="font-display text-2xl font-bold text-[#111110]">
                     Start your first service
                   </h1>
                   <p className="mt-1 text-sm text-slate-500">
-                    Pick a starter or describe anything you want handled right now.
+                    Hand off one real task or responsibility to begin.
                   </p>
                 </div>
 
-                <div>
-                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                    <Shield className="h-3.5 w-3.5 text-emerald-600" />
-                    Control Level
-                  </label>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setAuthorityLevel("ask_before_acting")}
-                      className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition-all ${
-                        authorityLevel === "ask_before_acting"
-                          ? "border-[#111110] bg-[#F9F8F5] font-semibold"
-                          : "border-[#E6E4DD] bg-white"
-                      }`}
-                    >
-                      Level 1 · Ask before acting
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuthorityLevel("work_within_rules")}
-                      className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition-all ${
-                        authorityLevel === "work_within_rules"
-                          ? "border-[#111110] bg-[#F9F8F5] font-semibold"
-                          : "border-[#E6E4DD] bg-white"
-                      }`}
-                    >
-                      Level 2 · Work within my rules
-                    </button>
-                  </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setAuthorityLevel("ask_before_acting")}
+                    className={`cursor-pointer rounded-xl border p-3 text-left transition-all ${
+                      authorityLevel === "ask_before_acting"
+                        ? "border-[#111110] bg-[#F9F8F5] ring-1 ring-[#111110]"
+                        : "border-[#E6E4DD] bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[#111110]">Check with me first</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Approve before external actions
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthorityLevel("work_within_rules")}
+                    className={`cursor-pointer rounded-xl border p-3 text-left transition-all ${
+                      authorityLevel === "work_within_rules"
+                        ? "border-[#111110] bg-[#F9F8F5] ring-1 ring-[#111110]"
+                        : "border-[#E6E4DD] bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[#111110]">Follow my rules</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Act within agreed boundaries
+                    </p>
+                  </button>
                 </div>
 
                 <div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STARTER_SERVICES.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setFirstOutcome(s)}
-                        className="cursor-pointer rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-2.5 py-1 text-[11px] text-slate-600 hover:border-[#111110]/40 hover:text-[#111110]"
-                      >
-                        <Sparkles className="mr-1 inline h-3 w-3 text-emerald-600" />
-                        {s}
-                      </button>
-                    ))}
-                  </div>
                   <textarea
                     rows={3}
                     value={firstOutcome}
                     onChange={(e) => setFirstOutcome(e.target.value)}
-                    placeholder="Or describe what you need handled in your own words..."
-                    className="mt-2.5 w-full rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] p-3 text-sm focus:border-[#111110] focus:bg-white focus:outline-none"
+                    placeholder="What do you want handled right now?"
+                    className="w-full rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5 text-sm focus:border-[#111110] focus:bg-white focus:outline-none"
                   />
+                  <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                    {STARTER_SERVICES.map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => setFirstOutcome(s.prompt)}
+                        className="cursor-pointer underline decoration-slate-300 underline-offset-4 hover:text-[#111110] hover:decoration-[#111110]"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-1">

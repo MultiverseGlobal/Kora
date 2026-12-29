@@ -7,3 +7,4 @@ out/
 .pleroma-local-db.json
 npm-debug.log*
 .DS_Store
+.trigger

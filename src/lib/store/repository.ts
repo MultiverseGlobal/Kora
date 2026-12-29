@@ -321,7 +321,7 @@ export async function getRequestBundle(requestId: string): Promise<{
 export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> {
   if (isSupabaseServerConfigured()) {
     const supabase = await createSupabaseDbClient();
-    const { error } = await supabase.from("requests").upsert({
+    const payload = {
       id: req.id,
       customer_id: req.customerId,
       title: req.title,
@@ -340,7 +340,25 @@ export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> 
       acceptance_notes: req.acceptanceNotes ?? null,
       accepted_at: req.acceptedAt ?? null,
       updated_at: req.updatedAt,
-    });
+    };
+
+    let { error } = await supabase.from("requests").upsert(payload);
+
+    // If capability_id FK failed because capability wasn't seeded in Supabase yet, seed it and retry
+    if (error && req.capabilityId && /capability_id|foreign key/i.test(error.message)) {
+      await supabase.from("capabilities").upsert({
+        id: req.capabilityId,
+        name: req.capabilityId,
+        description: "Auto-registered capability",
+        category: req.capabilityCategory ?? "A",
+        execution_mode: "live",
+        estimated_turnaround: "Within 10 minutes",
+        active: true,
+      });
+      const retry = await supabase.from("requests").upsert(payload);
+      error = retry.error;
+    }
+
     if (error) {
       // Fallback if 0002_v1_alignment columns are not yet migrated
       const { error: fallbackErr } = await supabase.from("requests").upsert({
@@ -350,7 +368,7 @@ export async function saveRequest(req: ServiceRequest): Promise<ServiceRequest> 
         raw_prompt: req.rawPrompt,
         status: req.status,
         capability_category: req.capabilityCategory,
-        capability_id: req.capabilityId,
+        capability_id: null,
         service_mode: req.serviceMode,
         structured_context: req.structuredContext,
         deliverable: req.deliverable ?? null,

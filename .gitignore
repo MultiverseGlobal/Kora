@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env*.local
+.pleroma-local-db.json
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { MascotState } from "@/config/brand";
+
+interface KoraCharacterProps {
+  state?: MascotState;
+  size?: number;
+  trackCursor?: boolean;
+  onPoke?: () => void;
+}
+
+/**
+ * Living Kora mascot character:
+ * - Subtle idle breathing float
+ * - Natural periodic eye blinking
+ * - Cursor-tracking pupils
+ * - Interactive paw wave & cheeky reaction on click
+ * - Strictly respects prefers-reduced-motion
+ */
+export function KoraCharacter({
+  state = "discovery",
+  size = 96,
+  trackCursor = true,
+  onPoke,
+}: KoraCharacterProps) {
+  const containerRef = useRef<HTMLButtonElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
+  const [waving, setWaving] = useState(false);
+  const [blinking, setBlinking] = useState(false);
+
+  // Natural periodic blink
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+    const interval = setInterval(() => {
+      setBlinking(true);
+      setTimeout(() => setBlinking(false), 140);
+    }, 4200);
+    return () => clearInterval(interval);
+  }, [prefersReducedMotion]);
+
+  // Cursor-tracking pupils
+  useEffect(() => {
+    if (!trackCursor || prefersReducedMotion) return;
+
+    function handleMouseMove(e: MouseEvent) {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const maxOffset = 3.2;
+      const factor = Math.min(1, dist / 220);
+      setPupilOffset({
+        x: (dx / dist) * maxOffset * factor,
+        y: (dy / dist) * maxOffset * factor,
+      });
+    }
+
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, [trackCursor, prefersReducedMotion]);
+
+  const bodyFill =
+    state === "escalated"
+      ? "#FDE68A"
+      : state === "unsupported" || state === "failed"
+      ? "#FECDD3"
+      : "#6EE7B7";
+
+  const bodyShade =
+    state === "escalated"
+      ? "#F59E0B"
+      : state === "unsupported" || state === "failed"
+      ? "#FB7185"
+      : "#10B981";
+
+  return (
+    <motion.button
+      ref={containerRef}
+      type="button"
+      onClick={() => {
+        setWaving(true);
+        setTimeout(() => setWaving(false), 650);
+        onPoke?.();
+      }}
+      animate={
+        prefersReducedMotion
+          ? undefined
+          : {
+              y: [0, -2.5, 0],
+            }
+      }
+      transition={{
+        duration: 3.2,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+      whileHover={prefersReducedMotion ? undefined : { scale: 1.07, y: -3 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+      style={{ width: size, height: size }}
+      className="group relative inline-flex shrink-0 cursor-pointer items-center justify-center focus:outline-none"
+      aria-label="Kora mascot"
+    >
+      <svg
+        viewBox="0 0 120 120"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-full w-full drop-shadow-[0_8px_16px_rgba(17,17,16,0.08)]"
+      >
+        {/* Ground shadow */}
+        <ellipse cx="60" cy="109" rx="30" ry="5" fill="#111110" fillOpacity="0.08" />
+
+        {/* Left & Right Ear Tufts */}
+        <path
+          d="M36 33C30 18 42 13 48 26"
+          fill={bodyFill}
+          stroke="#111110"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M84 33C90 18 78 13 72 26"
+          fill={bodyFill}
+          stroke="#111110"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Main Pebble Body */}
+        <rect
+          x="22"
+          y="24"
+          width="76"
+          height="78"
+          rx="36"
+          fill={bodyFill}
+          stroke="#111110"
+          strokeWidth="3.5"
+        />
+
+        {/* Bottom tactile shading */}
+        <path
+          d="M28 76C34 91 46 98 60 98C74 98 86 91 92 76C86 86 74 91 60 91C46 91 34 86 28 76Z"
+          fill={bodyShade}
+          fillOpacity="0.35"
+        />
+
+        {/* Specular highlight */}
+        <ellipse
+          cx="41"
+          cy="39"
+          rx="9"
+          ry="4.5"
+          transform="rotate(-22 41 39)"
+          fill="#FFFFFF"
+          fillOpacity="0.6"
+        />
+
+        {/* Eyes (with natural blink) */}
+        {blinking ? (
+          <>
+            <path
+              d="M35 56H53"
+              stroke="#111110"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M67 56H85"
+              stroke="#111110"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          </>
+        ) : (
+          <>
+            <circle cx="44" cy="56" r="10.5" fill="#FFFFFF" stroke="#111110" strokeWidth="3" />
+            <motion.circle
+              cx={44 + pupilOffset.x}
+              cy={56 + pupilOffset.y}
+              r={state === "completed" ? 4.8 : 4.2}
+              fill="#111110"
+            />
+            <circle
+              cx={45.5 + pupilOffset.x * 0.6}
+              cy={54 + pupilOffset.y * 0.6}
+              r="1.5"
+              fill="#FFFFFF"
+            />
+
+            <circle cx="76" cy="56" r="10.5" fill="#FFFFFF" stroke="#111110" strokeWidth="3" />
+            <motion.circle
+              cx={76 + pupilOffset.x}
+              cy={56 + pupilOffset.y}
+              r={state === "clarifying" || state === "proposed" ? 5 : 4.2}
+              fill="#111110"
+            />
+            <circle
+              cx={77.5 + pupilOffset.x * 0.6}
+              cy={54 + pupilOffset.y * 0.6}
+              r="1.5"
+              fill="#FFFFFF"
+            />
+          </>
+        )}
+
+        {/* Cheeky Eyebrow */}
+        {(state === "clarifying" || state === "proposed") && (
+          <path
+            d="M68 41C73 38 79 38 84 41"
+            stroke="#111110"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        )}
+
+        {/* Mouth Expressions */}
+        {state === "completed" ? (
+          <path
+            d="M49 74C53 81 67 81 71 74"
+            stroke="#111110"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        ) : state === "escalated" || state === "failed" || state === "unsupported" ? (
+          <path
+            d="M51 78C55 74 65 74 69 78"
+            stroke="#111110"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        ) : state === "clarifying" ? (
+          <circle cx="60" cy="76" r="3.5" fill="#111110" />
+        ) : (
+          <path
+            d="M51 74C55 78.5 65 78.5 69 74"
+            stroke="#111110"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        )}
+
+        {/* Interactive Waving Paw */}
+        <motion.g
+          animate={
+            waving && !prefersReducedMotion
+              ? { rotate: [0, -22, 16, -14, 0] }
+              : { rotate: 0 }
+          }
+          transition={{ duration: 0.6 }}
+          style={{ originX: "96px", originY: "70px" }}
+        >
+          <circle
+            cx="100"
+            cy="68"
+            r="8.5"
+            fill={bodyFill}
+            stroke="#111110"
+            strokeWidth="3.2"
+          />
+        </motion.g>
+      </svg>
+    </motion.button>
+  );
+}

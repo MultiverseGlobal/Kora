@@ -117,3 +117,8 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: true, ranCount: updated.length, responsibilities: updated });
 }
+
+/** Vercel Cron sends GET with Authorization: Bearer <CRON_SECRET>. */
+export async function GET(req: Request) {
+  return POST(req);
+}

@@ -9,112 +9,16 @@ import {
   ArrowRight,
   Brain,
   Building2,
-  Check,
   ChevronDown,
   Dices,
   GitBranch,
-  Lock,
   Rocket,
   ShieldCheck,
   User,
   Webhook,
 } from "lucide-react";
-import { BRAND, MascotState } from "@/config/brand";
+import { BRAND } from "@/config/brand";
 import { KoraCharacter } from "@/components/KoraCharacter";
-import { ApprovalSeal } from "@/components/ApprovalSeal";
-
-const MACHINE_STAGES: {
-  id: string;
-  step: string;
-  title: string;
-  mascotState: MascotState;
-  input: string;
-  systemAction: string;
-  output: string;
-}[] = [
-  {
-    id: "request",
-    step: "01",
-    title: "Request",
-    mascotState: "intake",
-    input: "\"Keep up with my catering enquiries and draft timely replies.\"",
-    systemAction: "Extracts objective, channel, and urgency without forcing a form.",
-    output: "Engagement: Ongoing Responsibility · Capability: CAT-A",
-  },
-  {
-    id: "clarify",
-    step: "02",
-    title: "Clarify",
-    mascotState: "clarifying",
-    input: "2 targeted questions only (channel + qualification criteria).",
-    systemAction: "Stores answers in Operating Memory so you never repeat yourself.",
-    output: "Context locked · Rules saved",
-  },
-  {
-    id: "propose",
-    step: "03",
-    title: "Propose & Approve",
-    mascotState: "proposed",
-    input: "Clear scope, inclusions, exclusions, permissions & timing.",
-    systemAction: "Execution stays blocked until you explicitly approve.",
-    output: "Authority: Level 1 (Ask before sending)",
-  },
-  {
-    id: "execute",
-    step: "04",
-    title: "Execute",
-    mascotState: "executing",
-    input: "New lead arrives via your hosted form or connected webhook.",
-    systemAction: "Qualifies priority and drafts a reply matching your rules.",
-    output: "Draft queued · No unapproved external send",
-  },
-  {
-    id: "verify",
-    step: "05",
-    title: "Verify & Deliver",
-    mascotState: "completed",
-    input: "Independent QA checks output against your acceptance criteria.",
-    systemAction: "Delivers verified result and schedules 48h follow-up check.",
-    output: "Verified & handed back to you",
-  },
-];
-
-const CAPABILITY_MODES: {
-  id: string;
-  label: string;
-  mascotState: MascotState;
-  badge: string;
-  prompt: string;
-  reply: string;
-}[] = [
-  {
-    id: "auto",
-    label: "Autonomous",
-    mascotState: "completed",
-    badge: "Category A · Verified",
-    prompt: "Turn these meeting notes into a structured client action plan.",
-    reply:
-      "Done and verified. I checked every action item against your deadline and owners.",
-  },
-  {
-    id: "human",
-    label: "Human-Assisted",
-    mascotState: "escalated",
-    badge: "Category B · Specialist",
-    prompt: "Coordinate my restaurant's weekly booking calendar and vendor calls.",
-    reply:
-      "This needs real human judgment. I've packaged your context and routed it to our team.",
-  },
-  {
-    id: "boundary",
-    label: "Honest Boundary",
-    mascotState: "unsupported",
-    badge: "Category C · Declined",
-    prompt: "File a legal motion in court on behalf of my business.",
-    reply:
-      "I can't act as a licensed attorney or file court documents—and I won't pretend I can.",
-  },
-];
 
 const USE_CASES = {
   business: [
@@ -243,14 +147,8 @@ export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [koraSpeech, setKoraSpeech] = useState(
     "You have things to do. We've got things handled."
   );
-  const [stageIdx, setStageIdx] = useState(0);
-  const [approvedDemo, setApprovedDemo] = useState(false);
-  const [capIdx, setCapIdx] = useState(0);
   const [audience, setAudience] = useState<"business" | "individual">("business");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  const currentStage = MACHINE_STAGES[stageIdx];
-  const currentCap = CAPABILITY_MODES[capIdx];
 
   useEffect(() => {
     const prefersReduced =
@@ -382,160 +280,6 @@ export function LandingPlayground({ isLoggedIn }: { isLoggedIn: boolean }) {
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{copy}</p>
           </div>
         ))}
-      </section>
-
-      {/* 3. Inside the Service Machine + Capability Honesty */}
-      <section className="mt-16 grid gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-[#E6E4DD] bg-white p-6 shadow-[0_2px_10px_rgba(17,17,16,0.03)] sm:p-8 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-              Inside the service machine
-            </span>
-            <span className="font-mono text-[11px] text-emerald-700">
-              Step {currentStage.step} / 05
-            </span>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {MACHINE_STAGES.map((st, idx) => {
-              const active = idx === stageIdx;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => {
-                    setStageIdx(idx);
-                    setApprovedDemo(false);
-                  }}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-[#111110] bg-[#111110] text-white"
-                      : "border-[#E6E4DD] bg-[#F9F8F5] text-slate-600 hover:text-[#111110]"
-                  }`}
-                >
-                  <span className="mr-1 font-mono text-[10px] opacity-65">{st.step}</span>
-                  {st.title}
-                </button>
-              );
-            })}
-          </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentStage.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
-              className="mt-6 space-y-4"
-            >
-              <div className="flex items-start gap-3.5 rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4">
-                <KoraCharacter
-                  state={currentStage.mascotState}
-                  size={56}
-                  trackCursor={false}
-                />
-                <div className="min-w-0 flex-1 space-y-2 text-sm">
-                  <p className="font-medium text-[#111110]">{currentStage.input}</p>
-                  <p className="text-xs text-slate-600">{currentStage.systemAction}</p>
-                  <p className="font-mono text-[11px] text-emerald-700">{currentStage.output}</p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <Lock className="h-3.5 w-3.5" />
-                  In control—without managing the work
-                </span>
-
-                {approvedDemo ? (
-                  <button
-                    type="button"
-                    onClick={() => setApprovedDemo(false)}
-                    className="cursor-pointer"
-                  >
-                    <ApprovalSeal label="Approved & Verified" />
-                  </button>
-                ) : (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => setApprovedDemo(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    Test Approval Seal
-                  </motion.button>
-                )}
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {/* Honest Capability Switcher */}
-        <div className="flex flex-col justify-between rounded-3xl border border-[#E6E4DD] bg-white p-6 shadow-[0_2px_10px_rgba(17,17,16,0.03)] sm:p-8 lg:col-span-5">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                Capability Honesty
-              </span>
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {CAPABILITY_MODES.map((m, idx) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setCapIdx(idx)}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    capIdx === idx
-                      ? "border-[#111110] bg-[#111110] text-white"
-                      : "border-[#E6E4DD] bg-[#F9F8F5] text-slate-600 hover:text-[#111110]"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentCap.id}
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.16 }}
-                className="mt-5 space-y-4"
-              >
-                <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-4">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                    {currentCap.badge}
-                  </span>
-                  <p className="mt-1.5 text-sm font-medium text-[#111110]">
-                    &ldquo;{currentCap.prompt}&rdquo;
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <KoraCharacter state={currentCap.mascotState} size={52} trackCursor={false} />
-                  <p className="rounded-2xl rounded-tl-sm border border-[#E6E4DD] bg-white p-3.5 text-xs leading-relaxed text-slate-700">
-                    {currentCap.reply}
-                  </p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <div className="mt-6 border-t border-[#E6E4DD] pt-4 text-xs text-slate-500">
-            <Link
-              href={isLoggedIn ? "/app" : "/signup"}
-              className="font-semibold text-[#111110] underline underline-offset-4"
-            >
-              Open {BRAND.companyName} workspace &rarr;
-            </Link>
-          </div>
-        </div>
       </section>
 
       {/* 4. What Kora Can & Will Do (Businesses & Individuals) */}

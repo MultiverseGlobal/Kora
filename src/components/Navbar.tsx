@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Command as CommandIcon } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { CommandPalette } from "@/components/CommandPalette";
 import { KoraCharacter } from "@/components/KoraCharacter";
@@ -45,20 +44,6 @@ export function Navbar({ user, dark = false }: NavbarProps) {
               dark ? "text-slate-300" : "text-slate-600"
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              title="Command Palette (Ctrl+K)"
-              className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors sm:inline-flex ${
-                dark
-                  ? "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
-                  : "border-[#E6E4DD] bg-white text-slate-500 hover:text-[#111110]"
-              }`}
-            >
-              <CommandIcon className="h-3 w-3" />
-              <span>K</span>
-            </button>
-
             {user ? (
               <>
                 <Link href="/app" className={dark ? "hover:text-white" : "hover:text-[#111110]"}>

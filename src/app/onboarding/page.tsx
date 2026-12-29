@@ -76,15 +76,13 @@ export default function OnboardingPage() {
         if (reqRes.ok) {
           const reqData = await reqRes.json();
           if (reqData.request?.id) {
-            router.push(`/app/requests/${reqData.request.id}`);
-            router.refresh();
+            window.location.assign(`/app/requests/${reqData.request.id}`);
             return;
           }
         }
       }
 
-      router.push("/app");
-      router.refresh();
+      window.location.assign("/app");
     } finally {
       setSaving(false);
     }

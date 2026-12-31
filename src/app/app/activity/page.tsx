@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRAND } from "@/config/brand";
+import { KoraLoading } from "@/components/KoraLoading";
 import { RequestTimelineEvent } from "@/types/domain";
 
 export default function ActivityPage() {
@@ -38,7 +39,9 @@ export default function ActivityPage() {
         </p>
 
         {loading ? (
-          <p className="mt-6 text-sm text-slate-500">Loading activity...</p>
+          <div className="mt-6">
+            <KoraLoading compact lines={["Gathering your activity log..."]} />
+          </div>
         ) : events.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
             No activity recorded yet.

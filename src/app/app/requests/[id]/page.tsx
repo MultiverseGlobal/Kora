@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Lock, MessageSquarePlus, PlugZap, Repeat, X } from "lucide-react";
 import { MascotState } from "@/config/brand";
 import { MascotGuide } from "@/components/MascotGuide";
+import { KoraLoading } from "@/components/KoraLoading";
 import { ApprovalSeal } from "@/components/ApprovalSeal";
 import {
   CapabilityDefinition,
@@ -243,9 +244,14 @@ export default function RequestDetailPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F9F8F5] p-10 font-mono text-xs text-slate-500">
-        Loading request...
-      </div>
+      <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
+        <KoraLoading
+          lines={[
+            "Pulling up the latest progress...",
+            "Loading your conversation & plan...",
+          ]}
+        />
+      </main>
     );
   }
 

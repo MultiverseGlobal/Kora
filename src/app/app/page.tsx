@@ -125,7 +125,12 @@ export default function CustomerWorkspacePage() {
     setEnquiries(enqData.enquiries ?? []);
     setResponsibilities(respData.responsibilities ?? []);
     const full = accData.user?.fullName as string | undefined;
-    if (full?.trim()) setFirstName(full.trim().split(" ")[0]);
+    if (full?.trim()) {
+      const first = full.trim().split(" ")[0];
+      if (first.toLowerCase() !== BRAND.mascot.name.toLowerCase()) {
+        setFirstName(first);
+      }
+    }
     const hasRules = (memData.rules ?? []).length > 0;
     const dismissed =
       typeof window !== "undefined" && window.localStorage.getItem("kora_hide_autosetup") === "1";
@@ -210,10 +215,43 @@ export default function CustomerWorkspacePage() {
 
   const activeCount = needsYou.length + pendingEnquiries.length + inProgress.length + activeOngoing.length;
 
+  const contextualNudges: string[] = [];
+  if (pendingEnquiries.length > 0) {
+    contextualNudges.push(
+      `You have ${pendingEnquiries.length} ${
+        pendingEnquiries.length === 1 ? "reply" : "replies"
+      } waiting for your approval.`
+    );
+  }
+  if (needsYou.length > 0) {
+    contextualNudges.push(
+      `${needsYou.length} ${needsYou.length === 1 ? "request needs" : "requests need"} your word before I continue.`
+    );
+  }
+  const escalatedCount = inProgress.filter((r) => r.status === "escalated").length;
+  if (escalatedCount > 0) {
+    contextualNudges.push(
+      `I'm waiting on a specialist update for ${escalatedCount} ${
+        escalatedCount === 1 ? "request" : "requests"
+      }.`
+    );
+  }
+  if (activeOngoing.length > 0) {
+    contextualNudges.push(
+      `${activeOngoing.length} ongoing ${
+        activeOngoing.length === 1 ? "responsibility is" : "responsibilities are"
+      } running on schedule.`
+    );
+  }
+
+  const pokePool = contextualNudges.length > 0 ? contextualNudges : KORA_POKE_LINES;
+
   const activeSubtitle = submitting
     ? SCOPING_STEPS[scopingStepIdx]
     : pokeIndex !== null
-    ? KORA_POKE_LINES[pokeIndex]
+    ? pokePool[pokeIndex % pokePool.length]
+    : contextualNudges[0]
+    ? contextualNudges[0]
     : activeCount > 0
     ? `${BRAND.mascot.name} is handling ${activeCount} ${activeCount === 1 ? "thing" : "things"} for you.`
     : "Tell me what you want off your plate.";
@@ -236,7 +274,7 @@ export default function CustomerWorkspacePage() {
             size={68}
             onPoke={() =>
               setPokeIndex((prev) =>
-                prev === null ? 0 : (prev + 1) % KORA_POKE_LINES.length
+                prev === null ? 0 : (prev + 1) % pokePool.length
               )
             }
           />

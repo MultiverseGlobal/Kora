@@ -104,14 +104,41 @@ export async function assessRequest(
   const isWebhookWorkflow =
     ["webhook", "zapier", "make.com", "n8n", "slack"].some((k) => lower.includes(k)) &&
     !lower.includes("website");
-  const isCustomBuild = ["website", "landing page", "web app", "mobile app", "logo", "brand"].some(
-    (k) => lower.includes(k)
-  );
+  const isCustomBuild = [
+    "make a website",
+    "build a website",
+    "landing page",
+    "web app",
+    "mobile app",
+    "logo",
+    "call ",
+    "phone ",
+    "negotiate",
+  ].some((k) => lower.includes(k));
+  const isResearch =
+    /https?:\/\//i.test(rawPrompt) ||
+    ["research", "compare", "competitor", "positioning", "market", "analyze", "analyse"].some((k) =>
+      lower.includes(k)
+    );
+  const isBriefOrPlan = [
+    "brief",
+    "checklist",
+    "launch",
+    "notes",
+    "summary",
+    "audit",
+    "report",
+    "plan ",
+  ].some((k) => lower.includes(k));
 
   const chosen = isCustomBuild
     ? CAPABILITY_REGISTRY.find((c) => c.category === "B")!
     : isLeadEnquiry
     ? findCapabilityById("cap_lead_enquiry_triage")!
+    : isResearch
+    ? findCapabilityById("cap_web_research_brief")!
+    : isBriefOrPlan
+    ? findCapabilityById("cap_operational_brief")!
     : isWebhookWorkflow
     ? findCapabilityById("cap_workflow_automation")!
     : CAPABILITY_REGISTRY.find((c) => c.category === "B")!;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MascotGuide } from "@/components/MascotGuide";
+import { KoraLoading } from "@/components/KoraLoading";
 import { LeadEnquiry, ServiceRequest } from "@/types/domain";
 
 export default function DecisionsPage() {
@@ -56,7 +57,9 @@ export default function DecisionsPage() {
         </p>
 
         {loading ? (
-          <p className="mt-6 text-sm text-slate-500">Loading decisions...</p>
+          <div className="mt-6">
+            <KoraLoading compact lines={["Checking what needs your word..."]} />
+          </div>
         ) : totalPending === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-[#E6E4DD] bg-white p-8 text-center text-sm text-slate-500">
             No pending decisions.

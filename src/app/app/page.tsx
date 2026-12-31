@@ -18,61 +18,67 @@ interface OutcomePlaybook {
   previewDeliverable: string;
 }
 
-const OUTCOME_PLAYBOOKS: OutcomePlaybook[] = [
+const RECOGNIZABLE_OUTCOMES: OutcomePlaybook[] = [
   {
     id: "enquiries",
-    title: "Lead & Enquiry Desk",
+    title: "Keep up with my customer enquiries",
     cadence: "Ongoing",
-    summary: "Triage incoming enquiries and draft replies for your sign-off.",
+    summary: "Qualify incoming enquiries and draft warm replies for your sign-off.",
     prompt:
-      "Handle my incoming customer enquiries: qualify who is serious, draft warm replies in my voice, and wait for my approval before sending.",
+      "Keep up with my incoming customer enquiries: qualify who is serious, draft warm replies in my voice, and wait for my approval before sending.",
     previewDeliverable:
-      "Live enquiry inbox + drafted replies with lead score, next action, and 1-click approve-to-send.",
+      "Qualified enquiry queue with drafted replies and 1-tap approval before anything sends.",
   },
   {
     id: "ops-brief",
-    title: "Weekly Ops & Client Brief",
+    title: "Send me a Monday operations brief",
     cadence: "Ongoing",
-    summary: "Turn scattered notes into a crisp Monday action plan.",
+    summary: "Turn scattered notes into a crisp weekly action plan.",
     prompt:
-      "Every week, turn my messy project notes into a structured client status brief with clear owners, blockers, and next steps.",
+      "Send me a Monday operations brief every week from my notes, with clear owners, blockers, and next steps.",
     previewDeliverable:
       "Executive summary, completed milestones, open risks, and owner-assigned action table.",
   },
   {
     id: "competitor-scan",
-    title: "Market & Competitor Scan",
+    title: "Compare these competitors",
     cadence: "One-off",
-    summary: "Compare 5 competitors on pricing, positioning, and gaps.",
+    summary: "Compare competitors on pricing, positioning, and gaps.",
     prompt:
-      "Research my top 5 competitors, compare their pricing and positioning, and highlight 3 concrete gaps we can win on.",
+      "Compare my top 5 competitors on pricing and positioning, and highlight 3 concrete gaps we can win on.",
     previewDeliverable:
-      "Structured comparison matrix, positioning takeaways, and 3 actionable differentiation plays.",
+      "Structured comparison matrix, positioning takeaways, and 3 actionable plays.",
   },
   {
     id: "launch-checklist",
-    title: "Launch & Rollout Plan",
+    title: "Plan my launch",
     cadence: "One-off",
-    summary: "Break a goal into a verified step-by-step execution checklist.",
+    summary: "Break a launch goal into a verified step-by-step plan.",
     prompt:
-      "Build a practical 14-day launch checklist for my new service, including customer outreach, onboarding, and verification steps.",
+      "Plan my launch over the next 14 days, including outreach, onboarding, and verification steps.",
     previewDeliverable:
       "Day-by-day rollout plan with dependencies, acceptance criteria, and ready-to-use copy.",
   },
 ];
 
 const KORA_POKE_LINES = [
-  "Hand me the messy stuff. I'll structure it.",
-  "No forms required — just tell me what done looks like.",
-  "I check with you before anything leaves the building.",
-  "Ready when you are.",
+  "I'm here whenever you want something off your plate.",
+  "Nothing leaves without your approval.",
+  "Tell me the outcome—I'll sort out the rest.",
 ];
 
 const SCOPING_STEPS = [
-  "Reading your outcome...",
-  "Checking capability boundaries...",
-  "Preparing scope & verification plan...",
+  "I'm working out the cleanest way to handle this...",
+  "Checking what's needed and whether anything needs your word...",
+  "Preparing a clear plan for you...",
 ];
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function CustomerWorkspacePage() {
   const router = useRouter();
@@ -93,28 +99,33 @@ export default function CustomerWorkspacePage() {
   const [autoSetupBusy, setAutoSetupBusy] = useState(false);
   const [autoSetupDone, setAutoSetupDone] = useState<string | null>(null);
   const [showAutoSetup, setShowAutoSetup] = useState(false);
+  const [firstName, setFirstName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function loadData() {
-    const [reqRes, enqRes, respRes, memRes] = await Promise.all([
+    const [reqRes, enqRes, respRes, memRes, accRes] = await Promise.all([
       fetch("/api/requests"),
       fetch("/api/enquiries"),
       fetch("/api/responsibilities"),
       fetch("/api/memory"),
+      fetch("/api/account"),
     ]);
     if (reqRes.status === 401) {
       router.push("/login");
       return;
     }
-    const [reqData, enqData, respData, memData] = await Promise.all([
+    const [reqData, enqData, respData, memData, accData] = await Promise.all([
       reqRes.json(),
       enqRes.ok ? enqRes.json() : { enquiries: [] },
       respRes.ok ? respRes.json() : { responsibilities: [] },
       memRes.ok ? memRes.json() : { rules: [] },
+      accRes.ok ? accRes.json() : { user: null },
     ]);
     setRequests(reqData.requests ?? []);
     setEnquiries(enqData.enquiries ?? []);
     setResponsibilities(respData.responsibilities ?? []);
+    const full = accData.user?.fullName as string | undefined;
+    if (full?.trim()) setFirstName(full.trim().split(" ")[0]);
     const hasRules = (memData.rules ?? []).length > 0;
     const dismissed =
       typeof window !== "undefined" && window.localStorage.getItem("kora_hide_autosetup") === "1";
@@ -197,15 +208,19 @@ export default function CustomerWorkspacePage() {
   const activeOngoing = responsibilities.filter((r) => r.status === "active");
   const handled = requests.filter((r) => r.status === "completed");
 
+  const activeCount = needsYou.length + pendingEnquiries.length + inProgress.length + activeOngoing.length;
+
   const activeSubtitle = submitting
     ? SCOPING_STEPS[scopingStepIdx]
     : pokeIndex !== null
     ? KORA_POKE_LINES[pokeIndex]
-    : `Tell ${BRAND.mascot.name} what you want off your plate—one-off or ongoing.`;
+    : activeCount > 0
+    ? `${BRAND.mascot.name} is handling ${activeCount} ${activeCount === 1 ? "thing" : "things"} for you.`
+    : "Tell me what you want off your plate.";
 
   return (
-    <main className="mx-auto max-w-2xl space-y-10 px-5 py-12 sm:px-8 sm:py-16">
-      {/* Conversational Partner Header — NOT a dashboard */}
+    <main className="mx-auto max-w-2xl space-y-10 px-5 py-10 sm:px-8 sm:py-14">
+      {/* Service Briefing Header */}
       <section className="space-y-6">
         <div className="flex items-center gap-4">
           <KoraCharacter
@@ -216,9 +231,9 @@ export default function CustomerWorkspacePage() {
                 ? "proposed"
                 : prompt.trim()
                 ? "clarifying"
-                : "intake"
+                : "discovery"
             }
-            size={72}
+            size={68}
             onPoke={() =>
               setPokeIndex((prev) =>
                 prev === null ? 0 : (prev + 1) % KORA_POKE_LINES.length
@@ -227,9 +242,8 @@ export default function CustomerWorkspacePage() {
           />
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-[#111110]">
-              {needsYou.length + pendingEnquiries.length > 0
-                ? "A couple of things need your word."
-                : "What should we handle next?"}
+              {getGreeting()}
+              {firstName ? `, ${firstName}.` : "."}
             </h1>
             <AnimatePresence mode="wait">
               <motion.p
@@ -246,6 +260,135 @@ export default function CustomerWorkspacePage() {
               </motion.p>
             </AnimatePresence>
           </div>
+        </div>
+      </section>
+
+      {/* Service Inbox First — what Kora is handling right now */}
+      {!loading && (needsYou.length > 0 || pendingEnquiries.length > 0 || inProgress.length > 0 || activeOngoing.length > 0 || handled.length > 0) && (
+        <div className="space-y-7">
+          {(needsYou.length > 0 || pendingEnquiries.length > 0) && (
+            <section className="space-y-2.5">
+              <h2 className="font-mono text-[11px] uppercase tracking-wider text-amber-800">
+                Needs your attention
+              </h2>
+              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-amber-200 bg-white">
+                {needsYou.map((req) => (
+                  <Link
+                    key={req.id}
+                    href={`/app/requests/${req.id}`}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-amber-50/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#111110]">{req.title}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {req.status === "proposed"
+                          ? "Plan prepared — waiting for your approval"
+                          : "One quick question before Kora continues"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-[#111110]">
+                      Review &rarr;
+                    </span>
+                  </Link>
+                ))}
+                {pendingEnquiries.map((enq) => (
+                  <Link
+                    key={enq.id}
+                    href="/app/enquiries"
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-amber-50/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#111110]">
+                        Approve {enq.senderName}&apos;s reply
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Drafted and waiting for your word before sending
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-[#111110]">
+                      Approve &rarr;
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(inProgress.length > 0 || activeOngoing.length > 0) && (
+            <section className="space-y-2.5">
+              <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                In progress
+              </h2>
+              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-[#E6E4DD] bg-white">
+                {inProgress.map((req) => (
+                  <Link
+                    key={req.id}
+                    href={`/app/requests/${req.id}`}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#F9F8F5]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span className="truncate text-sm font-medium text-[#111110]">
+                        {req.title}
+                      </span>
+                    </div>
+                    <span className="text-xs text-slate-500">
+                      {req.status === "escalated" ? "With specialist" : "Handling"}
+                    </span>
+                  </Link>
+                ))}
+                {activeOngoing.map((resp) => (
+                  <Link
+                    key={resp.id}
+                    href="/app/responsibilities"
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#F9F8F5]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span className="truncate text-sm font-medium text-[#111110]">
+                        {resp.title}
+                      </span>
+                    </div>
+                    <span className="text-xs text-slate-500">{resp.schedule}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {handled.length > 0 && (
+            <section className="space-y-2.5">
+              <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                Completed
+              </h2>
+              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-[#E6E4DD] bg-white/80">
+                {handled.slice(0, 4).map((req) => (
+                  <Link
+                    key={req.id}
+                    href={`/app/requests/${req.id}`}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-white"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span className="truncate text-sm text-slate-700">{req.title}</span>
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {req.acceptanceStatus === "accepted" ? "Accepted" : "Ready"}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* Delegate Next Outcome */}
+      <section className="space-y-5">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-[#111110]">
+            What would you like off your plate?
+          </h2>
         </div>
 
         {error && (
@@ -407,8 +550,8 @@ export default function CustomerWorkspacePage() {
                 type="button"
                 onClick={() => {
                   const pick =
-                    OUTCOME_PLAYBOOKS[
-                      Math.floor(Math.random() * OUTCOME_PLAYBOOKS.length)
+                    RECOGNIZABLE_OUTCOMES[
+                      Math.floor(Math.random() * RECOGNIZABLE_OUTCOMES.length)
                     ];
                   handleRemixPlaybook(pick);
                 }}
@@ -437,23 +580,22 @@ export default function CustomerWorkspacePage() {
               disabled={submitting || !prompt.trim()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
             >
-              <span>{submitting ? "Scoping..." : "Hand to Kora"}</span>
+              <span>{submitting ? "Working on it..." : "Describe it to Kora"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </form>
 
-        {/* Live Outcome Playbooks — zero blank-slate friction */}
+        {/* Recognizable Outcomes — zero blank-slate friction */}
         {!prompt.trim() && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                Or start from a live playbook
+                Or hand off a common outcome
               </p>
-              <span className="text-xs text-slate-400">1-click remix</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {OUTCOME_PLAYBOOKS.map((pb) => {
+              {RECOGNIZABLE_OUTCOMES.map((pb) => {
                 const isPreviewing = previewPlaybookId === pb.id;
                 return (
                   <div
@@ -493,7 +635,7 @@ export default function CustomerWorkspacePage() {
                         onClick={() => handleRemixPlaybook(pb)}
                         className="cursor-pointer text-xs font-semibold text-[#111110] underline decoration-[#D8D5CC] underline-offset-4 hover:decoration-[#111110]"
                       >
-                        Use this &rarr;
+                        Hand this to Kora &rarr;
                       </button>
                     </div>
                   </div>
@@ -503,126 +645,6 @@ export default function CustomerWorkspacePage() {
           </div>
         )}
       </section>
-
-      {/* Calm Stream — grouped by human ownership, not dashboard tabs */}
-      {!loading && (
-        <div className="space-y-8">
-          {(needsYou.length > 0 || pendingEnquiries.length > 0) && (
-            <section className="space-y-3">
-              <h2 className="font-mono text-[11px] uppercase tracking-wider text-amber-800">
-                Needs your word
-              </h2>
-              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-amber-200 bg-white">
-                {needsYou.map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/app/requests/${req.id}`}
-                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-amber-50/40"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#111110]">{req.title}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {req.status === "proposed"
-                          ? "Proposal ready for your approval"
-                          : "Kora has a quick question"}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-xs font-semibold text-[#111110]">
-                      Review &rarr;
-                    </span>
-                  </Link>
-                ))}
-                {pendingEnquiries.map((enq) => (
-                  <Link
-                    key={enq.id}
-                    href="/app/enquiries"
-                    className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-amber-50/40"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#111110]">
-                        Enquiry from {enq.senderName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Draft reply waiting for your approval
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-xs font-semibold text-[#111110]">
-                      Approve &rarr;
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {(inProgress.length > 0 || activeOngoing.length > 0) && (
-            <section className="space-y-3">
-              <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                In {BRAND.mascot.name}&apos;s hands
-              </h2>
-              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-[#E6E4DD] bg-white">
-                {inProgress.map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/app/requests/${req.id}`}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#F9F8F5]"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span className="truncate text-sm font-medium text-[#111110]">
-                        {req.title}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] uppercase text-slate-500">
-                      {req.status}
-                    </span>
-                  </Link>
-                ))}
-                {activeOngoing.map((resp) => (
-                  <Link
-                    key={resp.id}
-                    href="/app/responsibilities"
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#F9F8F5]"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span className="truncate text-sm font-medium text-[#111110]">
-                        {resp.title}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] text-slate-500">{resp.schedule}</span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {handled.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                Handled
-              </h2>
-              <div className="divide-y divide-[#E6E4DD] overflow-hidden rounded-2xl border border-[#E6E4DD] bg-white/80">
-                {handled.slice(0, 5).map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/app/requests/${req.id}`}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-white"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span className="truncate text-sm text-slate-700">{req.title}</span>
-                    </div>
-                    <span className="font-mono text-[11px] text-slate-400">
-                      {req.acceptanceStatus === "accepted" ? "Accepted" : "Delivered"}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      )}
     </main>
   );
 }

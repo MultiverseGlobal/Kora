@@ -110,7 +110,7 @@ export async function initiateOAuthConnect(params: {
     return {
       ok: false,
       error:
-        "No OAuth provider key is configured yet. Add COMPOSIO_API_KEY or NANGO_SECRET_KEY in .env.local, or use a Webhook connection below.",
+        "This app connection isn't active yet. Nothing was sent—you can add a custom webhook in Settings or ask Kora to prepare a draft instead.",
       missingKeys: ["COMPOSIO_API_KEY", "NANGO_SECRET_KEY"],
     };
   }

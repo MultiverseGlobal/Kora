@@ -273,15 +273,14 @@ export default function RequestDetailPage({
         <section className="pb-2">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-700">
                 {request.capabilityCategory === "B"
-                  ? "Team-assisted service"
+                  ? "Handled with a human specialist"
                   : request.capabilityCategory === "C"
                   ? "Outside current capabilities"
-                  : "Handled by Kora"}{" "}
-                &middot; {capability?.name ?? "Custom service"}
+                  : "Kora is handling"}
               </p>
-              <h1 className="mt-2 font-display text-3xl font-bold text-[#111110]">
+              <h1 className="mt-1.5 font-display text-3xl font-bold text-[#111110]">
                 {request.title}
               </h1>
             </div>
@@ -305,37 +304,18 @@ export default function RequestDetailPage({
             busy
               ? [
                   "Confirming your permissions & loading context...",
-                  "Executing the approved work...",
-                  "Running independent verification checks...",
+                  "I'm on it — handling the approved work...",
+                  "Checking every detail against your criteria...",
                 ][executingStageIdx]
               : undefined
           }
           compact
         />
 
-        {timeline.length > 0 && (
-          <section className="rounded-2xl border border-[#E6E4DD] bg-white p-5">
-            <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-              Timeline
-            </h2>
-            <ol className="mt-3 flex flex-wrap gap-2">
-              {timeline.map((ev) => (
-                <li
-                  key={ev.id}
-                  className="rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1 font-mono text-[11px] text-[#111110]"
-                >
-                  <span className="font-semibold">{ev.label}</span>
-                  {ev.detail && <span className="text-slate-500"> &mdash; {ev.detail}</span>}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
         {/* Thread */}
         <section className="rounded-3xl border border-[#E6E4DD] bg-white p-6">
           <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-            01 / Conversation &amp; Clarification
+            Conversation
           </h2>
           <div className="mt-4 space-y-3">
             {messages.map((m) => (

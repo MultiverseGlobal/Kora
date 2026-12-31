@@ -34,55 +34,55 @@ export const MASCOT_VOICE: Record<
   { label: string; line: string }
 > = {
   discovery: {
-    label: "We've got it",
-    line: "You have things to do. Hand me what's sitting on your plate—I'll scope it, handle it, and tell you when it's done.",
+    label: "Listening",
+    line: "Tell me what you want off your plate.",
   },
   onboarding: {
-    label: "Quick setup",
-    line: "A couple of details so I know how you work—then you can hand things off right away.",
+    label: "Listening",
+    line: "Tell me how you work—then hand me whatever is sitting on your plate.",
   },
   intake: {
-    label: "On it",
-    line: "Tell me what needs to be done. I'll sort out the details and only ask if something actually affects the outcome.",
+    label: "Thinking",
+    line: "I'm working out the cleanest way to handle this.",
   },
   clarifying: {
-    label: "One quick check",
-    line: "Before I start, I need a couple of specifics so this lands right the first time.",
+    label: "Needs clarification",
+    line: "One quick question before I start.",
   },
   proposed: {
-    label: "Ready for your go",
-    line: "Here's the exact scope, timing, terms, and permissions. Give the word and it's off your mind.",
+    label: "Waiting for approval",
+    line: "I've prepared the plan. Nothing has been sent.",
   },
   approved: {
-    label: "In capable hands",
-    line: "Got it. You don't need to watch this—I'll take it from here.",
+    label: "Working",
+    line: "I'm on it.",
   },
   executing: {
-    label: "Handling it",
-    line: "Work is underway. I'll keep you posted at meaningful milestones—no babysitting required.",
+    label: "Working",
+    line: "I'm on it. I'll update you as soon as this is ready.",
   },
   verifying: {
-    label: "Verifying outcome",
-    line: "Checking the result against your criteria before I call this done.",
+    label: "Checking result",
+    line: "Checking every detail against your criteria before handing it back.",
   },
   completed: {
-    label: "Handled",
-    line: "It's done and verified. Everything you need is ready below.",
+    label: "Finished",
+    line: "Done. Here's what's ready for you.",
   },
   escalated: {
-    label: "Specialist handoff",
-    line: "This calls for real human judgment. I've packaged the full context and brought in our team.",
+    label: "Escalating",
+    line: "This needs human judgment, so I've routed it to a specialist.",
   },
   unsupported: {
-    label: "Honest boundary",
-    line: "I can't reliably deliver this one today—and I'd rather tell you straight than waste your time.",
+    label: "Unable",
+    line: "I can't responsibly do that, but I can help with a safe alternative.",
   },
   failed: {
-    label: "Needs attention",
-    line: "Something didn't pass verification. Here's exactly what happened and the cleanest way to recover.",
+    label: "Blocked",
+    line: "I couldn't complete that yet. Nothing was sent—here's what I need next.",
   },
   ongoing: {
-    label: "Handled on schedule",
-    line: "Ongoing responsibilities stay off your mental plate—clear rules, clear reports, and an off-switch anytime.",
+    label: "On schedule",
+    line: "Running on your schedule with clear reports and an off-switch anytime.",
   },
 };

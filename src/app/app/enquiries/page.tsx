@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Mail, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
+import { KoraLoading } from "@/components/KoraLoading";
 import { MascotGuide } from "@/components/MascotGuide";
 import { LeadEnquiry } from "@/types/domain";
 
@@ -90,6 +91,14 @@ export default function EnquiriesWorkspacePage() {
   }
 
   const publicFormPath = userId ? `/e/${userId}` : "";
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
+        <KoraLoading lines={["Checking your enquiry queue..."]} />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-8">

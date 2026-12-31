@@ -36,6 +36,9 @@ export async function GET(request: Request) {
     createdAt: new Date().toISOString(),
   });
 
+  if (next === "/reset-password") {
+    return NextResponse.redirect(`${origin}/reset-password`);
+  }
   if (profile.role === "founder") {
     return NextResponse.redirect(`${origin}/founder`);
   }

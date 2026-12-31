@@ -112,9 +112,17 @@ export default function LoginPage() {
             <EmailInput value={email} onChange={setEmail} />
           </div>
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-[#1B4332] underline underline-offset-4 hover:opacity-80"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <PasswordInput
               value={password}
               onChange={setPassword}

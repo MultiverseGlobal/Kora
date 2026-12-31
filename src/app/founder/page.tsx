@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRAND } from "@/config/brand";
+import { KoraLoading } from "@/components/KoraLoading";
 import {
   AuditLogEntry,
   EscalationItem,
@@ -70,7 +71,11 @@ export default function FounderConsolePage() {
   }
 
   if (loading) {
-    return <div className="p-10 font-mono text-xs text-[#57554E]">Loading founder console...</div>;
+    return (
+      <div className="mx-auto max-w-4xl p-8">
+        <KoraLoading lines={["Loading escalations & active service queue..."]} />
+      </div>
+    );
   }
 
   if (error) {

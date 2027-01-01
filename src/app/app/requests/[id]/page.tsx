@@ -423,7 +423,7 @@ export default function RequestDetailPage({
           <section className="rounded-3xl border border-[#E6E4DD] bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                02 / Service Proposal &amp; Approval Gate
+                What Kora will do
               </h2>
               <div className="flex items-center gap-2 font-mono text-[11px]">
                 {proposal.approvalStatus === "approved" ? (
@@ -512,7 +512,7 @@ export default function RequestDetailPage({
 
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
-                <p className="font-mono text-[10px] uppercase text-slate-500">Recommended Model</p>
+                <p className="font-mono text-[10px] uppercase text-slate-500">Delivery</p>
                 <p className="mt-1 text-sm font-semibold text-[#111110]">
                   {proposal.recommendedCadence === "retainer" ||
                   request.serviceMode === "ongoing"
@@ -521,11 +521,11 @@ export default function RequestDetailPage({
                 </p>
               </div>
               <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
-                <p className="font-mono text-[10px] uppercase text-slate-500">Commercial Terms</p>
+                <p className="font-mono text-[10px] uppercase text-slate-500">Price</p>
                 <p className="mt-1 text-sm font-semibold text-[#111110]">{proposal.priceDisplay}</p>
               </div>
               <div className="rounded-2xl border border-[#E6E4DD] bg-[#F9F8F5] p-3.5">
-                <p className="font-mono text-[10px] uppercase text-slate-500">Permissions</p>
+                <p className="font-mono text-[10px] uppercase text-slate-500">What Kora needs</p>
                 <p className="mt-1 text-xs text-slate-700">
                   {proposal.requiredPermissions.join("; ") || "None"}
                 </p>

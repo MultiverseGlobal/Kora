@@ -124,11 +124,11 @@ export default function CustomerWorkspacePage() {
     setRequests(reqData.requests ?? []);
     setEnquiries(enqData.enquiries ?? []);
     setResponsibilities(respData.responsibilities ?? []);
-    const full = accData.user?.fullName as string | undefined;
-    if (full?.trim()) {
-      const first = full.trim().split(" ")[0];
-      if (first.toLowerCase() !== BRAND.mascot.name.toLowerCase()) {
-        setFirstName(first);
+    const full = (accData.user?.fullName as string | undefined)?.trim();
+    if (full) {
+      const candidate = full.includes("@") ? full.split("@")[0] : full.split(" ")[0];
+      if (candidate && full.toLowerCase() !== BRAND.mascot.name.toLowerCase()) {
+        setFirstName(candidate);
       }
     }
     const hasRules = (memData.rules ?? []).length > 0;

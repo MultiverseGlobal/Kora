@@ -16,6 +16,7 @@ export default function ResponsibilitiesPage() {
   const [permissions, setPermissions] = useState("");
   const [expectedOutcomes, setExpectedOutcomes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
 
   async function load() {
@@ -32,22 +33,37 @@ export default function ResponsibilitiesPage() {
     load();
   }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setFormError(null);
+    const formData = new FormData(e.currentTarget);
+    const finalTitle = (title || String(formData.get("title") ?? "")).trim();
+    const finalScope = (scope || String(formData.get("scope") ?? "")).trim();
+    const finalSchedule = (schedule || String(formData.get("schedule") ?? "")).trim() || "Weekly (Mondays 9:00 AM)";
+    const finalPermissions = (permissions || String(formData.get("permissions") ?? ""))
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const finalOutcomes =
+      (expectedOutcomes || String(formData.get("expectedOutcomes") ?? "")).trim() ||
+      "Verified recurring update delivered";
+
+    if (!finalTitle || !finalScope) {
+      setFormError("Please give this ongoing work a title and what Kora should handle.");
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch("/api/responsibilities", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          scope,
-          schedule,
-          permissions: permissions
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
-          expectedOutcomes,
+          title: finalTitle,
+          scope: finalScope,
+          schedule: finalSchedule,
+          permissions: finalPermissions,
+          expectedOutcomes: finalOutcomes,
         }),
       });
       if (res.ok) {
@@ -56,6 +72,9 @@ export default function ResponsibilitiesPage() {
         setPermissions("");
         setExpectedOutcomes("");
         await load();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        setFormError(d.error ?? "Could not save responsibility.");
       }
     } finally {
       setSaving(false);
@@ -101,13 +120,19 @@ export default function ResponsibilitiesPage() {
             controls.
           </p>
 
-          <form onSubmit={handleCreate} className="mt-6 grid gap-4 sm:grid-cols-2">
+          {formError && (
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              {formError}
+            </div>
+          )}
+
+          <form onSubmit={handleCreate} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-[#57554E]">
                 Title
               </label>
               <input
-                required
+                name="title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Weekly enquiry follow-up digest"
@@ -119,7 +144,7 @@ export default function ResponsibilitiesPage() {
                 Schedule
               </label>
               <input
-                required
+                name="schedule"
                 value={schedule}
                 onChange={(e) => setSchedule(e.target.value)}
                 className="mt-1.5 w-full rounded-md border border-[#141413]/20 bg-[#F8F7F4] px-3 py-2 text-sm focus:border-[#1B4332] focus:bg-white focus:outline-none"
@@ -130,7 +155,7 @@ export default function ResponsibilitiesPage() {
                 Scope
               </label>
               <input
-                required
+                name="scope"
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
                 placeholder="Review incoming enquiries, categorize priority, and prepare summary"
@@ -142,6 +167,7 @@ export default function ResponsibilitiesPage() {
                 Permissions (comma-separated)
               </label>
               <input
+                name="permissions"
                 value={permissions}
                 onChange={(e) => setPermissions(e.target.value)}
                 placeholder="Read-only inbox summary, Draft replies for approval"
@@ -153,7 +179,7 @@ export default function ResponsibilitiesPage() {
                 Expected Outcomes
               </label>
               <input
-                required
+                name="expectedOutcomes"
                 value={expectedOutcomes}
                 onChange={(e) => setExpectedOutcomes(e.target.value)}
                 placeholder="Zero missed enquiries; Monday summary delivered"

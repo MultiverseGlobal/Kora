@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { KoraCharacter } from "@/components/KoraCharacter";
 
 const DEFAULT_LINES = [
@@ -15,8 +15,14 @@ interface KoraLoadingProps {
   compact?: boolean;
 }
 
+/**
+ * Unbounded center-stage Kora loading presence:
+ * Kora moves freely in the middle of the screen (never trapped inside a bar)
+ * while cycling real status updates.
+ */
 export function KoraLoading({ lines = DEFAULT_LINES, compact = false }: KoraLoadingProps) {
   const [idx, setIdx] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (lines.length <= 1) return;
@@ -28,23 +34,45 @@ export function KoraLoading({ lines = DEFAULT_LINES, compact = false }: KoraLoad
 
   return (
     <div
-      className={`flex items-center gap-4 rounded-2xl border border-[#E6E4DD] bg-white ${
-        compact ? "p-4" : "mx-auto my-12 max-w-md p-6 shadow-[0_4px_20px_rgba(17,17,16,0.04)]"
+      className={`flex w-full flex-col items-center justify-center text-center ${
+        compact ? "min-h-[22vh] py-6" : "min-h-[56vh] py-12"
       }`}
     >
-      <KoraCharacter event="execution_started" size={compact ? 52 : 68} trackCursor={false} />
-      <div className="min-w-0 flex-1">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-700">
+      <motion.div
+        animate={
+          prefersReducedMotion
+            ? undefined
+            : {
+                x: [0, 26, -24, 14, 0],
+                y: [0, -10, -4, -12, 0],
+                rotate: [0, 4, -4, 2, 0],
+              }
+        }
+        transition={{
+          duration: 4.8,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
+      >
+        <KoraCharacter
+          event="execution_started"
+          size={compact ? 72 : 96}
+          trackCursor={false}
+        />
+      </motion.div>
+
+      <div className="mt-5 max-w-xs space-y-1">
+        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-700">
           Kora is checking
         </p>
         <AnimatePresence mode="wait">
           <motion.p
             key={lines[idx]}
-            initial={{ opacity: 0, y: 3 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.16 }}
-            className="mt-1 text-sm text-slate-600"
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className="text-sm text-slate-600"
           >
             {lines[idx]}
           </motion.p>

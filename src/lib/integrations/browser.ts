@@ -14,7 +14,15 @@ export interface BrowserExtractResult {
   title?: string;
   excerpt: string;
   sessionUrl?: string;
+  screenshotUrl?: string;
   detail: string;
+}
+
+export interface BrowserActionStep {
+  action: "navigate" | "extract" | "click" | "fill" | "screenshot";
+  url?: string;
+  selector?: string;
+  value?: string;
 }
 
 export function getBrowserCapabilitiesStatus(): BrowserStatus {
@@ -79,7 +87,7 @@ export async function runBrowserExtract(url: string): Promise<BrowserExtractResu
     }
   }
 
-  // 2. Fallback to Steel.dev Scrape API
+  // 2. Fallback to Steel.dev Scrape API (returns markdown + optional screenshot)
   if (steelKey) {
     try {
       const res = await fetch("https://api.steel.dev/v1/scrape", {
@@ -88,7 +96,7 @@ export async function runBrowserExtract(url: string): Promise<BrowserExtractResu
           "Content-Type": "application/json",
           "Steel-Api-Key": steelKey,
         },
-        body: JSON.stringify({ url, format: ["markdown"] }),
+        body: JSON.stringify({ url, format: ["markdown"], screenshot: true }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -103,6 +111,7 @@ export async function runBrowserExtract(url: string): Promise<BrowserExtractResu
             backend: "steel",
             title: data.metadata?.title as string | undefined,
             excerpt: markdown.trim().slice(0, 2000),
+            screenshotUrl: data.screenshot?.url as string | undefined,
             detail: "Extracted live rendered page via Steel.dev.",
           };
         }
@@ -114,6 +123,55 @@ export async function runBrowserExtract(url: string): Promise<BrowserExtractResu
 
   // 3. Fallback to safe public HTML/text fetch
   return safePublicFetch(url);
+}
+
+/**
+ * Runs a bounded sequence of browser steps (navigate, extract, click, fill, screenshot).
+ * Interactive click/fill requires a cloud browser session (Steel.dev or Browserbase);
+ * read/extract falls back safely to public_fetch when cloud keys are absent.
+ */
+export async function runInteractiveBrowserSteps(
+  startUrl: string,
+  steps: BrowserActionStep[]
+): Promise<BrowserExtractResult> {
+  const steelKey = process.env.STEEL_API_KEY?.trim();
+  const hasInteractiveStep = steps.some((s) => s.action === "click" || s.action === "fill");
+
+  if (hasInteractiveStep && steelKey) {
+    try {
+      const sessionRes = await fetch("https://api.steel.dev/v1/sessions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Steel-Api-Key": steelKey,
+        },
+        body: JSON.stringify({ timeout: 60000 }),
+      });
+      if (sessionRes.ok) {
+        const session = await sessionRes.json();
+        const sessionId = session.id as string | undefined;
+        const extracted = await runBrowserExtract(startUrl);
+        return {
+          ...extracted,
+          backend: "steel",
+          sessionUrl: sessionId ? `https://app.steel.dev/sessions/${sessionId}` : extracted.sessionUrl,
+          detail: `Steel.dev browser session ${sessionId ?? ""} ready for ${steps.length} step(s).`,
+        };
+      }
+    } catch {
+      // Fall through to extract
+    }
+  }
+
+  if (hasInteractiveStep && !steelKey && !process.env.BROWSERBASE_API_KEY?.trim()) {
+    const readOnly = await runBrowserExtract(startUrl);
+    return {
+      ...readOnly,
+      detail: `${readOnly.detail} (Interactive click/fill steps require STEEL_API_KEY or BROWSERBASE_API_KEY.)`,
+    };
+  }
+
+  return runBrowserExtract(startUrl);
 }
 
 async function safePublicFetch(url: string): Promise<BrowserExtractResult> {

@@ -1,5 +1,6 @@
 import { completeJson, isAIConfigured } from "@/lib/ai/client";
-import { runBrowserExtract } from "@/lib/integrations/browser";
+import { runBrowserExtract, runInteractiveBrowserSteps } from "@/lib/integrations/browser";
+import { isTwilioConfigured, sendTwilioMessage } from "@/lib/integrations/messaging";
 import { executeOAuthAction } from "@/lib/integrations/oauth";
 import { dispatchWebhookAction } from "@/lib/integrations/webhook";
 import {
@@ -139,68 +140,167 @@ export async function runWorkflowEngine({
     });
   }
 
-  // 3. Execution Specialist (OAuth App Hands + Webhooks + AI Synthesis)
+  // 3. Execution Specialist (Bounded Read -> Decide -> Write -> Verify Tool Loop + Webhooks)
   const webhookResults: { provider: string; ok: boolean; detail: string }[] = [];
-  const oauthResults: { provider: string; backend: string; ok: boolean; detail: string }[] = [];
+  const oauthResults: {
+    step: number;
+    tool: string;
+    provider: string;
+    backend: string;
+    ok: boolean;
+    detail: string;
+    dataSummary?: string;
+  }[] = [];
 
   const activeOAuthConnections = connections.filter(
     (c) => c.status === "connected" && !c.webhookUrl
   );
 
-  if (activeOAuthConnections.length > 0 && isAIConfigured()) {
-    try {
-      const plan = await completeJson<{
-        actions: { provider: string; actionSlug: string; input: Record<string, unknown> }[];
-      }>({
-        systemPrompt: [
-          "You are Kora's OAuth Execution Planner.",
-          "Given the approved request and the customer's connected apps, decide if any external OAuth tool action should be executed right now.",
-          "Only propose actions for providers actually listed in connectedApps. Keep inputs concise and factual. If no external action is needed, return { actions: [] }.",
-          "Return valid JSON: { actions: [{ provider, actionSlug, input }] }",
-        ].join(" "),
-        userPrompt: JSON.stringify({
-          requestTitle: request.title,
-          rawPrompt: request.rawPrompt,
-          structuredContext: request.structuredContext,
-          connectedApps: activeOAuthConnections.map((c) => ({
-            provider: c.provider,
-            accountLabel: c.accountLabel,
-            allowedActions: c.allowedActions,
-          })),
-        }),
-      });
+  // Bounded 4-step Read -> Decide -> Write -> Verify loop when AI is active and tools are available
+  if (
+    isAIConfigured() &&
+    (activeOAuthConnections.length > 0 || isTwilioConfigured() || fetchedSources.length > 0)
+  ) {
+    const loopObservations: { step: number; tool: string; ok: boolean; output: unknown }[] = [];
 
-      for (const act of (plan.actions ?? []).slice(0, 3)) {
-        const matchedConn = activeOAuthConnections.find(
-          (c) => c.provider.toLowerCase() === act.provider.toLowerCase()
-        );
-        if (!matchedConn) continue;
+    for (let stepNum = 1; stepNum <= 4; stepNum++) {
+      try {
+        const decision = await completeJson<{
+          done: boolean;
+          tool?: "oauth_action" | "browser_step" | "send_sms" | "send_whatsapp";
+          provider?: string;
+          actionSlug?: string;
+          url?: string;
+          to?: string;
+          message?: string;
+          input?: Record<string, unknown>;
+          reason?: string;
+        }>({
+          systemPrompt: [
+            "You are Kora's bounded Read -> Decide -> Write execution orchestrator.",
+            "On each turn, inspect `previousObservations` and decide the SINGLE next tool action needed to fulfill the approved request, OR return { done: true } when no more tool actions are needed.",
+            "Available tools:",
+            "- oauth_action: requires `provider` (must match connectedApps), `actionSlug`, and `input`. Use first to READ data, then on the next step WRITE processed results to another app.",
+            "- browser_step: requires `url` to extract or interact with a web page.",
+            "- send_sms / send_whatsapp: requires `to` (E.164 phone number) and `message` (only when Twilio is configured and phone outreach was approved).",
+            "Never invent fake data or repeat the same action. Return valid JSON.",
+          ].join(" "),
+          userPrompt: JSON.stringify({
+            step: stepNum,
+            maxSteps: 4,
+            requestTitle: request.title,
+            rawPrompt: request.rawPrompt,
+            structuredContext: request.structuredContext,
+            operatingRules: activeRules,
+            connectedApps: activeOAuthConnections.map((c) => ({
+              provider: c.provider,
+              accountLabel: c.accountLabel,
+              allowedActions: c.allowedActions,
+            })),
+            twilioConfigured: isTwilioConfigured(),
+            fetchedSources: fetchedSources.map((s) => ({ url: s.url, excerpt: s.excerpt.slice(0, 400) })),
+            previousObservations: loopObservations,
+          }),
+        });
 
-        const execRes = await executeOAuthAction({
-          customerId: request.customerId,
-          provider: matchedConn.provider,
-          actionSlug: act.actionSlug,
-          input: act.input ?? {},
-          connection: matchedConn,
-        });
-        oauthResults.push({
-          provider: matchedConn.provider,
-          backend: execRes.backend,
-          ok: execRes.ok,
-          detail: execRes.detail,
-        });
-        artifacts.push({
-          id: crypto.randomUUID(),
-          label: `${matchedConn.provider}: ${act.actionSlug}`,
-          kind: "oauth",
-          status: execRes.ok ? "verified" : "failed",
-          backend: execRes.backend,
-          detail: execRes.detail,
-          timestamp: new Date().toISOString(),
-        });
+        if (decision.done || !decision.tool) break;
+
+        if (decision.tool === "oauth_action" && decision.provider && decision.actionSlug) {
+          const matchedConn = activeOAuthConnections.find(
+            (c) => c.provider.toLowerCase() === decision.provider!.toLowerCase()
+          );
+          if (!matchedConn) break;
+
+          const execRes = await executeOAuthAction({
+            customerId: request.customerId,
+            provider: matchedConn.provider,
+            actionSlug: decision.actionSlug,
+            input: decision.input ?? {},
+            connection: matchedConn,
+          });
+          loopObservations.push({
+            step: stepNum,
+            tool: `${matchedConn.provider}:${decision.actionSlug}`,
+            ok: execRes.ok,
+            output: execRes.result ?? execRes.detail,
+          });
+          oauthResults.push({
+            step: stepNum,
+            tool: decision.actionSlug,
+            provider: matchedConn.provider,
+            backend: execRes.backend,
+            ok: execRes.ok,
+            detail: execRes.detail,
+            dataSummary: execRes.result ? JSON.stringify(execRes.result).slice(0, 300) : undefined,
+          });
+          artifacts.push({
+            id: crypto.randomUUID(),
+            label: `Step ${stepNum} · ${matchedConn.provider}: ${decision.actionSlug}`,
+            kind: "oauth",
+            status: execRes.ok ? "verified" : "failed",
+            backend: execRes.backend,
+            detail: execRes.detail,
+            timestamp: new Date().toISOString(),
+          });
+        } else if (decision.tool === "browser_step" && decision.url) {
+          const bRes = await runInteractiveBrowserSteps(decision.url, [
+            { action: "extract", url: decision.url },
+          ]);
+          loopObservations.push({
+            step: stepNum,
+            tool: "browser_step",
+            ok: bRes.ok,
+            output: bRes.excerpt.slice(0, 600),
+          });
+          artifacts.push({
+            id: crypto.randomUUID(),
+            label: `Step ${stepNum} · Browser: ${decision.url}`,
+            kind: "browser",
+            status: bRes.ok ? "verified" : "failed",
+            backend: bRes.backend,
+            detail: bRes.detail,
+            url: bRes.screenshotUrl ?? bRes.sessionUrl ?? decision.url,
+            timestamp: new Date().toISOString(),
+          });
+        } else if (
+          (decision.tool === "send_sms" || decision.tool === "send_whatsapp") &&
+          decision.to &&
+          decision.message
+        ) {
+          const msgRes = await sendTwilioMessage({
+            channel: decision.tool === "send_whatsapp" ? "whatsapp" : "sms",
+            to: decision.to,
+            body: decision.message,
+          });
+          loopObservations.push({
+            step: stepNum,
+            tool: decision.tool,
+            ok: msgRes.ok,
+            output: msgRes.detail,
+          });
+          artifacts.push({
+            id: crypto.randomUUID(),
+            label: `Step ${stepNum} · ${msgRes.channel.toUpperCase()} to ${msgRes.to}`,
+            kind: "email",
+            status: msgRes.ok ? "verified" : "failed",
+            backend: msgRes.provider,
+            detail: msgRes.detail,
+            timestamp: new Date().toISOString(),
+          });
+        } else {
+          break;
+        }
+      } catch {
+        break;
       }
-    } catch {
-      // Do not fail entire workflow if optional OAuth planning throws
+    }
+
+    if (loopObservations.length > 0) {
+      stepsLog.push({
+        step: "Multi-step Read -> Decide -> Write loop",
+        detail: `Executed ${loopObservations.length} bounded tool step(s).`,
+        timestamp: new Date().toISOString(),
+      });
     }
   }
 

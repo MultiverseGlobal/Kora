@@ -73,6 +73,8 @@ export default function RequestDetailPage({
   const [jitConnecting, setJitConnecting] = useState<string | null>(null);
   const [jitNotice, setJitNotice] = useState<string | null>(null);
   const [liveStageMessage, setLiveStageMessage] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const [executingStageIdx, setExecutingStageIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -739,10 +741,39 @@ export default function RequestDetailPage({
                       )}
                     </div>
                     {isLocked ? (
-                      <div className="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-xs text-amber-900">
-                        <Lock className="mr-1.5 inline h-3.5 w-3.5" />
-                        Preview locked until payment/quote is settled ({proposal.priceDisplay}).
-                        Section 1 and the verification checks above confirm the outcome is ready.
+                      <div className="mt-2 space-y-2.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-xs text-amber-900">
+                        <div>
+                          <Lock className="mr-1.5 inline h-3.5 w-3.5" />
+                          Full outcome locked until payment is settled ({proposal.priceDisplay}).
+                          Section 1 and verification checks confirm it is ready.
+                        </div>
+                        <button
+                          type="button"
+                          disabled={paying}
+                          onClick={async () => {
+                            setPaying(true);
+                            setCheckoutNotice(null);
+                            try {
+                              const res = await fetch(`/api/requests/${id}/checkout`, {
+                                method: "POST",
+                              });
+                              const d = await res.json();
+                              if (res.ok && d.checkoutUrl) {
+                                window.location.href = d.checkoutUrl;
+                                return;
+                              }
+                              setCheckoutNotice(
+                                d.detail ?? d.error ?? "Online checkout is not active yet."
+                              );
+                            } finally {
+                              setPaying(false);
+                            }
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {paying ? "Starting checkout..." : "Pay to Unlock Full Outcome"}
+                        </button>
+                        {checkoutNotice && <p className="text-[11px] text-amber-950">{checkoutNotice}</p>}
                       </div>
                     ) : (
                       <>

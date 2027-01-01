@@ -10,16 +10,16 @@ import { AuthorityLevel } from "@/types/domain";
 
 const STARTER_SERVICES = [
   {
-    label: "Manage incoming enquiries & draft replies",
-    prompt: "Handle incoming customer enquiries and draft timely replies for my approval.",
+    label: "Qualify inbound leads & sync to CRM/Sheet",
+    prompt: "Qualify incoming customer enquiries, log serious leads, and run approved follow-ups.",
   },
   {
-    label: "Build a weekly operational brief",
-    prompt: "Create an operational action brief for my weekly team reporting.",
+    label: "Automate client onboarding across tools",
+    prompt: "Automate new client onboarding across my docs, Slack, and email.",
   },
   {
-    label: "Organize a project & research plan",
-    prompt: "Organize a structured project checklist and research plan.",
+    label: "Audit competitors & extract positioning gaps",
+    prompt: "Compare live competitor websites on pricing and positioning with verified links.",
   },
 ];
 

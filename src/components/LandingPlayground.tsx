@@ -95,16 +95,16 @@ const FAQS = [
 ];
 
 const QUICK_IDEAS = [
-  "Handle incoming customer enquiries",
-  "Organize a weekly client reporting process",
-  "Plan a personal move & checklist",
+  "Qualify inbound leads & sync them to my CRM",
+  "Automate client onboarding across Slack & Notion",
+  "Audit competitor pricing & positioning from live URLs",
 ];
 
 const LUCKY_OUTCOMES = [
-  "Triage my incoming sales enquiries, qualify serious buyers, and draft warm replies for my sign-off.",
-  "Turn my messy weekly team notes into a clean client status brief with owners and deadlines.",
-  "Research 5 competing agencies in my niche and summarize their pricing and positioning gaps.",
-  "Build a 14-day launch checklist for my new service with verification steps.",
+  "Qualify my incoming leads, log serious buyers into my CRM/Sheet, and run approved follow-ups until booked.",
+  "Automate new client onboarding across Notion, Slack, and email without manual chasing.",
+  "Extract live pricing and positioning from 5 competing sites and highlight 3 gaps we can win on.",
+  "Recover stalled enquiries and overdue follow-ups automatically every week.",
 ];
 
 const STORY_STEPS = [

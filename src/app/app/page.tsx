@@ -20,44 +20,44 @@ interface OutcomePlaybook {
 
 const RECOGNIZABLE_OUTCOMES: OutcomePlaybook[] = [
   {
-    id: "enquiries",
-    title: "Keep up with my customer enquiries",
+    id: "lead-pipeline",
+    title: "Turn incoming leads into booked calls & CRM records",
     cadence: "Ongoing",
-    summary: "Qualify incoming enquiries and draft warm replies for your sign-off.",
+    summary: "Qualify inbound leads, update your CRM or Sheet, and route hot deals automatically.",
     prompt:
-      "Keep up with my incoming customer enquiries: qualify who is serious, draft warm replies in my voice, and wait for my approval before sending.",
+      "Set up an ongoing lead pipeline: qualify incoming enquiries against my rules, log qualified leads into my CRM or Google Sheet, and send approved follow-ups until booked.",
     previewDeliverable:
-      "Qualified enquiry queue with drafted replies and 1-tap approval before anything sends.",
+      "Live lead intake + qualification + CRM/Sheet sync + 48h follow-up tracking with proof.",
   },
   {
-    id: "ops-brief",
-    title: "Send me a Monday operations brief",
+    id: "client-onboarding",
+    title: "Automate my client onboarding workflow",
     cadence: "Ongoing",
-    summary: "Turn scattered notes into a crisp weekly action plan.",
+    summary: "Collect client info, set up workspace docs, and notify your team without manual chasing.",
     prompt:
-      "Send me a Monday operations brief every week from my notes, with clear owners, blockers, and next steps.",
+      "Automate my client onboarding: collect required assets, create a Notion/project checklist, notify my team in Slack, and flag anything missing.",
     previewDeliverable:
-      "Executive summary, completed milestones, open risks, and owner-assigned action table.",
+      "Connected onboarding workflow with live Slack/Notion actions and verified completion log.",
   },
   {
-    id: "competitor-scan",
-    title: "Compare these competitors",
+    id: "competitor-monitor",
+    title: "Audit competitors & find positioning gaps",
     cadence: "One-off",
-    summary: "Compare competitors on pricing, positioning, and gaps.",
+    summary: "Extract live pricing and positioning from competitor sites and deliver verified gaps.",
     prompt:
-      "Compare my top 5 competitors on pricing and positioning, and highlight 3 concrete gaps we can win on.",
+      "Research my top competitors from their live websites, compare their pricing and positioning, and deliver 3 verified gaps we can win on.",
     previewDeliverable:
-      "Structured comparison matrix, positioning takeaways, and 3 actionable plays.",
+      "Comparison matrix with live source links, proof-of-work artifacts, and concrete plays.",
   },
   {
-    id: "launch-checklist",
-    title: "Plan my launch",
-    cadence: "One-off",
-    summary: "Break a launch goal into a verified step-by-step plan.",
+    id: "quiet-deals",
+    title: "Recover quiet leads & overdue follow-ups",
+    cadence: "Ongoing",
+    summary: "Spot stalled deals or unanswered enquiries and run structured follow-up sequences.",
     prompt:
-      "Plan my launch over the next 14 days, including outreach, onboarding, and verification steps.",
+      "Monitor my unanswered enquiries and stalled leads every week, prepare targeted follow-ups across email or SMS, and track responses.",
     previewDeliverable:
-      "Day-by-day rollout plan with dependencies, acceptance criteria, and ready-to-use copy.",
+      "Stalled-lead recovery queue with scheduled check-ins and verified delivery logs.",
   },
 ];
 

@@ -2,6 +2,7 @@ import { completeJson, isAIConfigured } from "@/lib/ai/client";
 import { runBrowserExtract, runInteractiveBrowserSteps } from "@/lib/integrations/browser";
 import { isTwilioConfigured, sendTwilioMessage } from "@/lib/integrations/messaging";
 import { executeOAuthAction } from "@/lib/integrations/oauth";
+import { searchLiveServiceMethods } from "@/lib/integrations/search";
 import { dispatchWebhookAction } from "@/lib/integrations/webhook";
 import {
   CapabilityDefinition,
@@ -110,13 +111,39 @@ export async function runWorkflowEngine({
     timestamp: now,
   });
 
-  // 2. Research Specialist (if URLs exist or web research capability)
+  // 2. Research & Live Method Discovery Specialist
+  // Discovers real URLs AND searches how agencies/operators execute this service online
   const fetchedSources =
     capability.id === "cap_web_research_brief" || /https?:\/\//i.test(request.rawPrompt)
       ? await fetchReferencedUrls(
           `${request.rawPrompt} ${Object.values(request.structuredContext).join(" ")}`
         )
       : [];
+
+  const discoveredMethods = await searchLiveServiceMethods(
+    `how to automate or deliver: ${request.title} ${request.rawPrompt.slice(0, 120)}`,
+    3
+  );
+
+  if (discoveredMethods.results.length > 0) {
+    for (const item of discoveredMethods.results) {
+      artifacts.push({
+        id: crypto.randomUUID(),
+        label: `Method research: ${item.title.slice(0, 70)}`,
+        kind: "research",
+        status: "verified",
+        backend: discoveredMethods.backend,
+        detail: item.snippet.slice(0, 180) || "Live operator/agency method discovered.",
+        url: item.url,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    stepsLog.push({
+      step: "Live service method discovery",
+      detail: `Found ${discoveredMethods.results.length} real-world execution approach(es) via ${discoveredMethods.backend}.`,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
   if (fetchedSources.length > 0) {
     for (const src of fetchedSources) {
@@ -199,6 +226,7 @@ export async function runWorkflowEngine({
             })),
             twilioConfigured: isTwilioConfigured(),
             fetchedSources: fetchedSources.map((s) => ({ url: s.url, excerpt: s.excerpt.slice(0, 400) })),
+            discoveredMethods: discoveredMethods.results,
             previousObservations: loopObservations,
           }),
         });
@@ -350,6 +378,7 @@ export async function runWorkflowEngine({
         structuredContext: request.structuredContext,
         operatingRules: activeRules,
         fetchedSources: fetchedSources.map((s) => ({ url: s.url, excerpt: s.excerpt })),
+        discoveredMethods: discoveredMethods.results,
         oauthResults,
         webhookResults,
       }),

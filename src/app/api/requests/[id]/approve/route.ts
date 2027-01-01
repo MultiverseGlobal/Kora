@@ -189,102 +189,150 @@ export async function POST(
     // Category A: verify hard gate and execute
     assertExecutionAllowed(approvedRequest.status, approvedProposal.approvalStatus);
 
-    const [operatingRules, connections] = await Promise.all([
-      listOperatingRules(approvedRequest.customerId),
-      listConnectionsForCustomer(approvedRequest.customerId),
-    ]);
-    const { run, deliverable, assignments, completionSummary } =
-      await executeAndVerifyCapability(
-        approvedRequest,
-        capability,
-        operatingRules,
-        connections
-      );
-    await saveExecutionRun(run);
+    const wantsStream = req.headers.get("accept")?.includes("text/event-stream");
 
-    for (const assignment of assignments) {
+    async function runApprovedExecution(onStage?: (message: string) => void) {
+      onStage?.("Loading your operating rules & connected apps...");
+      const [operatingRules, connections] = await Promise.all([
+        listOperatingRules(approvedRequest.customerId),
+        listConnectionsForCustomer(approvedRequest.customerId),
+      ]);
+
+      onStage?.(
+        capability!.id === "cap_web_research_brief"
+          ? "Reading live sources & extracting key findings..."
+          : "I'm on it — handling the approved work..."
+      );
+      const { run, deliverable, assignments, completionSummary } =
+        await executeAndVerifyCapability(
+          approvedRequest,
+          capability!,
+          operatingRules,
+          connections
+        );
+      await saveExecutionRun(run);
+
+      onStage?.("Checking every detail against your acceptance criteria...");
+      for (const assignment of assignments) {
+        await addTimelineEvent({
+          requestId: id,
+          stage: assignment.role,
+          label: assignment.customerFriendlyUpdate,
+          detail: assignment.evidence,
+          actor: "system",
+        });
+      }
+
+      const finalStatus = run.verificationPassed ? "completed" : "failed";
+      await saveRequest({
+        ...approvedRequest,
+        status: finalStatus,
+        deliverable,
+        completionSummary,
+        updatedAt: new Date().toISOString(),
+      });
       await addTimelineEvent({
         requestId: id,
-        stage: assignment.role,
-        label: assignment.customerFriendlyUpdate,
-        detail: assignment.evidence,
+        stage: finalStatus,
+        label:
+          finalStatus === "completed"
+            ? "Verified & delivered"
+            : "Execution failed verification",
+        detail: completionSummary,
         actor: "system",
+      });
+
+      await addMessage({
+        id: crypto.randomUUID(),
+        requestId: id,
+        senderType: "pleroma",
+        content: completionSummary,
+        createdAt: new Date().toISOString(),
+      });
+
+      await addNotification({
+        id: crypto.randomUUID(),
+        customerId: approvedRequest.customerId,
+        requestId: id,
+        title: finalStatus === "completed" ? "Outcome delivered & verified" : "Execution failed",
+        body: completionSummary,
+        read: false,
+        createdAt: new Date().toISOString(),
+      });
+
+      await recordAuditLog({
+        actorId: user.id,
+        actorRole: "system",
+        action: `execution.${finalStatus}`,
+        entityType: "execution_run",
+        entityId: run.id,
+        details: {
+          requestId: id,
+          executionMode: run.executionMode,
+          verificationPassed: run.verificationPassed,
+        },
+      });
+
+      if (finalStatus === "completed") {
+        const activeWebhooks = connections.filter(
+          (c) => c.status === "connected" && Boolean(c.webhookUrl)
+        );
+        for (const conn of activeWebhooks) {
+          const whResult = await dispatchWebhookAction(conn.webhookUrl!, "kora.outcome_delivered", {
+            requestId: id,
+            title: approvedRequest.title,
+            summary: completionSummary,
+          });
+          await recordAuditLog({
+            actorId: user.id,
+            actorRole: "system",
+            action: whResult.ok ? "webhook.dispatched" : "webhook.failed",
+            entityType: "connection",
+            entityId: conn.id,
+            details: { event: "kora.outcome_delivered", detail: whResult.detail },
+          });
+        }
+      }
+
+      return { ok: true, status: finalStatus, run };
+    }
+
+    if (wantsStream) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const sendEvent = (eventName: string, payload: unknown) => {
+            controller.enqueue(
+              encoder.encode(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`)
+            );
+          };
+          try {
+            sendEvent("stage", { message: "Approval sealed — starting work..." });
+            const result = await runApprovedExecution((msg) =>
+              sendEvent("stage", { message: msg })
+            );
+            sendEvent("complete", result);
+          } catch (streamErr) {
+            sendEvent("error", {
+              error: streamErr instanceof Error ? streamErr.message : "Execution failed.",
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
       });
     }
 
-    const finalStatus = run.verificationPassed ? "completed" : "failed";
-    await saveRequest({
-      ...approvedRequest,
-      status: finalStatus,
-      deliverable,
-      completionSummary,
-      updatedAt: new Date().toISOString(),
-    });
-    await addTimelineEvent({
-      requestId: id,
-      stage: finalStatus,
-      label:
-        finalStatus === "completed"
-          ? "Verified & delivered"
-          : "Execution failed verification",
-      detail: completionSummary,
-      actor: "system",
-    });
-
-    await addMessage({
-      id: crypto.randomUUID(),
-      requestId: id,
-      senderType: "pleroma",
-      content: completionSummary,
-      createdAt: new Date().toISOString(),
-    });
-
-    await addNotification({
-      id: crypto.randomUUID(),
-      customerId: approvedRequest.customerId,
-      requestId: id,
-      title: finalStatus === "completed" ? "Outcome delivered & verified" : "Execution failed",
-      body: completionSummary,
-      read: false,
-      createdAt: new Date().toISOString(),
-    });
-
-    await recordAuditLog({
-      actorId: user.id,
-      actorRole: "system",
-      action: `execution.${finalStatus}`,
-      entityType: "execution_run",
-      entityId: run.id,
-      details: {
-        requestId: id,
-        executionMode: run.executionMode,
-        verificationPassed: run.verificationPassed,
-      },
-    });
-
-    if (finalStatus === "completed") {
-      const connections = await listConnectionsForCustomer(approvedRequest.customerId);
-      const activeWebhooks = connections.filter(
-        (c) => c.status === "connected" && Boolean(c.webhookUrl)
-      );
-      for (const conn of activeWebhooks) {
-        const whResult = await dispatchWebhookAction(conn.webhookUrl!, "kora.outcome_delivered", {
-          requestId: id,
-          title: approvedRequest.title,
-          summary: completionSummary,
-        });
-        await recordAuditLog({
-          actorId: user.id,
-          actorRole: "system",
-          action: whResult.ok ? "webhook.dispatched" : "webhook.failed",
-          entityType: "connection",
-          entityId: conn.id,
-          details: { event: "kora.outcome_delivered", detail: whResult.detail },
-        });
-      }
-    }
-
-    return NextResponse.json({ ok: true, status: finalStatus, run });
+    const result = await runApprovedExecution();
+    return NextResponse.json(result);
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

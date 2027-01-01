@@ -10,6 +10,7 @@ import {
   KoraVisibilityMode,
   resolveKoraBehaviour,
 } from "@/lib/kora/behaviour-engine";
+import { KORA_RIVE_CONFIG } from "@/config/kora-rive";
 
 interface KoraCharacterProps {
   state?: MascotState;
@@ -204,6 +205,10 @@ export function KoraCharacter({
       whileHover={prefersReducedMotion || isDiscreet || asDecorative ? undefined : { scale: 1.07, y: -3 }}
       whileTap={prefersReducedMotion || isDiscreet || asDecorative ? undefined : { scale: 0.94 }}
       style={{ width: size, height: size }}
+      data-kora-state={behaviour.baseState}
+      data-kora-expression={behaviour.expression}
+      data-kora-gesture={behaviour.gesture}
+      data-kora-rive-machine={KORA_RIVE_CONFIG.stateMachine}
       className={`group relative inline-flex shrink-0 items-center justify-center focus:outline-none ${
         asDecorative ? "" : "cursor-pointer"
       }`}

@@ -3,10 +3,11 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Lock, MessageSquarePlus, PlugZap, Repeat, X } from "lucide-react";
+import { Check, Copy, Lock, MessageSquarePlus, PlugZap, Printer, Repeat, X } from "lucide-react";
 import { MascotState } from "@/config/brand";
 import { MascotGuide } from "@/components/MascotGuide";
 import { KoraLoading } from "@/components/KoraLoading";
+import { DeliverableRenderer } from "@/components/DeliverableRenderer";
 import { ApprovalSeal } from "@/components/ApprovalSeal";
 import {
   CapabilityDefinition,
@@ -71,6 +72,7 @@ export default function RequestDetailPage({
   const [recurringCreated, setRecurringCreated] = useState(false);
   const [jitConnecting, setJitConnecting] = useState<string | null>(null);
   const [jitNotice, setJitNotice] = useState<string | null>(null);
+  const [liveStageMessage, setLiveStageMessage] = useState<string | null>(null);
   const [executingStageIdx, setExecutingStageIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -195,15 +197,54 @@ export default function RequestDetailPage({
   async function handleApproval(decision: "approve" | "reject" | "request_changes") {
     setBusy(true);
     setError(null);
+    setLiveStageMessage(decision === "approve" ? "Starting approved work..." : null);
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (decision === "approve") {
+        headers.Accept = "text/event-stream";
+      }
+
       const res = await fetch(`/api/requests/${id}/approve`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           decision,
           changeNotes: decision === "request_changes" ? changeNotes : undefined,
         }),
       });
+
+      const contentType = res.headers.get("content-type") ?? "";
+      if (res.ok && contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            const eventLine = frame.split("\n").find((l) => l.startsWith("event:"));
+            const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
+            if (!dataLine) continue;
+            const eventType = eventLine?.slice(6).trim() ?? "message";
+            try {
+              const payload = JSON.parse(dataLine.slice(5).trim());
+              if (eventType === "stage" && payload.message) {
+                setLiveStageMessage(payload.message);
+              } else if (eventType === "error") {
+                setError(payload.error ?? "Execution failed.");
+              }
+            } catch {
+              // Ignore malformed partial frame
+            }
+          }
+        }
+        await loadBundle();
+        return;
+      }
+
       const d = await res.json();
       if (!res.ok) {
         setError(d.error ?? "Action failed.");
@@ -213,6 +254,7 @@ export default function RequestDetailPage({
       setShowChangeInput(false);
       await loadBundle();
     } finally {
+      setLiveStageMessage(null);
       setBusy(false);
     }
   }
@@ -308,7 +350,8 @@ export default function RequestDetailPage({
           state={busy ? "executing" : mapStatusToMascot(request.status)}
           customLine={
             busy
-              ? [
+              ? liveStageMessage ??
+                [
                   "Confirming your permissions & loading context...",
                   "I'm on it — handling the approved work...",
                   "Checking every detail against your criteria...",
@@ -602,13 +645,50 @@ export default function RequestDetailPage({
                 <strong>Simulation Notice:</strong> {request.deliverable.simulationNotice}
               </div>
             )}
-            <p className="font-mono text-[11px] uppercase tracking-wider text-emerald-700">
-              03 / Verified Deliverable
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-bold text-[#111110]">
-              {request.deliverable.title}
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600">{request.deliverable.summary}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-emerald-700">
+                  Verified Deliverable
+                </p>
+                <h2 className="mt-2 font-display text-2xl font-bold text-[#111110]">
+                  {request.deliverable.title}
+                </h2>
+                <p className="mt-1.5 text-sm text-slate-600">{request.deliverable.summary}</p>
+              </div>
+              <div className="flex items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const md = [
+                      `# ${request.deliverable!.title}`,
+                      request.deliverable!.summary,
+                      ...request.deliverable!.sections.map(
+                        (s) => `## ${s.heading}\n\n${s.body}`
+                      ),
+                    ].join("\n\n");
+                    copySection("full-deliverable", md);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#111110]"
+                >
+                  {copiedKey === "full-deliverable" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied Markdown
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" /> Copy All
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6E4DD] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#111110]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print / PDF
+                </button>
+              </div>
+            </div>
 
             <div className="mt-5 divide-y divide-[#E6E4DD] border-t border-[#E6E4DD]">
               {request.deliverable.sections.map((sec, idx) => {
@@ -666,9 +746,7 @@ export default function RequestDetailPage({
                       </div>
                     ) : (
                       <>
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
-                          {sec.body}
-                        </p>
+                        <DeliverableRenderer body={sec.body} />
                         {isTweaking && (
                           <div className="mt-3 flex gap-2 rounded-xl border border-[#E6E4DD] bg-[#F9F8F5] p-2">
                             <input

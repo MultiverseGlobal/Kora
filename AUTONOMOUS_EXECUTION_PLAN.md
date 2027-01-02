@@ -1,133 +1,134 @@
-# Kora: Autonomous Execution & Agency-Replacement Plan
+# Kora: Outcome Engine & Autonomous Execution Plan
 
-## 1. Purpose of This Plan
-
-Today, Kora has the **service operating model** (natural-language intake, clarification, structured proposals, explicit approval gates, Operating Memory, Proof-of-Work artifacts, Ongoing Responsibilities, and `/founder` human escalation), **but** its autonomous execution layer is still bounded to:
-- A 4-step OAuth/Search/Webhook loop inside Next.js serverless routes (`src/lib/workflows/engine.ts`).
-- Read-only public page extraction (`src/lib/integrations/browser.ts`).
-- Single inbound webhook + daily cron check-ins (`vercel.json`).
-
-To cross from **"smart AI assistant with approvals"** to an **autonomous service operator** capable of replacing automation agencies (and competing with Zapier/n8n by owning outcomes instead of pipes), Kora needs **3 core engineering pillars** built in sequence, without breaking its safety, permission, and verification guarantees:
-
-1. **Pillar 1 — Real Cloud Browser Control** (Stagehand / Playwright on Browserbase or Steel.dev)
-2. **Pillar 2 — Sandboxed Code & Data Runtime** (E2B Firecracker MicroVMs — CodeAct)
-3. **Pillar 3 — Native Real-Time App Triggers & Durable Loops** (Composio Triggers + Inngest)
+> **Product Promise:** *"Tell Kora what should be true. Kora finds the best current way to make it true, runs the work, and shows you what happened."*
+> **Positioning:** Kora is **the system that turns intent into completed outcomes.** Never lead with "AI automation," "agents," or "workflows"—those are internal production details.
 
 ---
 
-## 2. Target Architecture Overview
+## 1. The Core Customer Loop (7 Steps)
+
+1. **State what should be true** (*"What should be true when Kora is finished?"*).
+2. **Let Kora study current ways to achieve it** (Current-practice research with freshness & evidence checks).
+3. **Review Kora's recommended approach** (**Approach Review**: 2–4 candidate approaches, explainable trade-offs, 1 clear recommendation).
+4. **Approve the approach** (*Approve this approach*, *Choose another*, *Change a constraint*, *Run a limited pilot*, or *Ask for more detail*).
+5. **Let Kora build and run the system** (Durable OAuth, E2B CodeAct, Cloud Browser, Schedules, or Human Specialists).
+6. **Review proof that the outcome happened** (Verified Proof-of-Work panel + evidence links—never just "an action was triggered").
+7. **Let Kora improve the process when reality changes** (Performance learning: compare predicted vs. actual results and recommend improvements).
+
+---
+
+## 2. Six-Layer Outcome Architecture
 
 ```text
-Customer Request / Real-Time App Trigger (Composio Webhook / Inngest Cron)
+Customer Intent ("What should be true?")
         │
         ▼
-[1. Intake & Capability Assessor] ──► Category B/C ──► Founder Specialist (/founder) or Honest Refusal
-        │ Category A
+[1. INTENT LAYER] ──► Converts plain language into an Outcome Contract
+        │             (desired_result, people/systems, deadline, constraints,
+        │              approval_policy, completion_criteria, escalation_rules)
         ▼
-[2. Proposal & Hard Approval Gate] ──► Customer approves scope, apps, & spend/authority limits
-        │ Approved
+[2. APPROACH LAYER] ──► Current-Practice Research (Tavily/Serper/Exa + Freshness rules)
+        │               Generates 2–4 Candidate Approaches + Explainable Scoring
+        │               Presents Recommendation & Hard Approval Gate
         ▼
-[3. Durable Orchestrator (Inngest / Trigger.dev — no 60s Vercel timeout)]
-        │
+[3. EXECUTION LAYER] (Durable Inngest / Trigger.dev — no 60s Vercel timeout)
         ├──► OAuth Hands (Composio / Nango)       ──► Gmail, Calendar, Slack, Sheets, HubSpot, Notion
+        ├──► CodeAct Sandbox (E2B MicroVM)        ──► Python/Node scripts, CSV/PDF/API processing
         ├──► Browser Hands (Browserbase / Steel)  ──► No-API portals, forms, logins, screenshots
-        ├──► CodeAct Sandbox (E2B MicroVM)        ──► Python/Node scripts, CSV/PDF processing, API glue
-        └──► Messaging & Webhooks (Twilio/Resend) ──► Approved SMS, WhatsApp, Email, Custom Webhooks
+        └──► Messaging & Specialists (Twilio/Resend/Founder)
         │
         ▼
-[4. Independent QA & Proof-of-Work Artifacts]
+[4. STATE LAYER] ──► Tracks Outcome, ExecutionStep, Waiting State, Next Action, Owner, Due Time
         │
         ▼
-[5. Verified Outcome Delivery + Ongoing Responsibility]
+[5. VERIFICATION LAYER] ──► Checks provider responses, record IDs, screenshots, & acceptance criteria
+        │
+        ▼
+[6. LEARNING LAYER] ──► Records LearningEvents, corrections, and recommends process improvements
 ```
 
 ---
 
-## 3. Pillar 1: Real Cloud Browser Control (No-API Websites & Portals)
+## 3. Core Data Model (Target Schema Extensions)
 
-### Why it matters
-Most real-world business work happens on websites **without public APIs**: supplier portals, Shopify/booking dashboards, lead directories, government/tax portals, and client back-offices. If Kora can only scrape public HTML, it cannot deliver those services autonomously.
+Building cleanly on Kora's existing `requests`, `proposals`, `execution_runs`, `responsibilities`, and `operating_rules` tables:
 
-### Architecture
-- **Primary Driver:** **Browserbase + Stagehand** (or **Steel.dev** Docker/Cloud fallback), controlled via `src/lib/integrations/browser.ts`.
-- **Execution Separation:** Because browser workflows take 30–180 seconds, they **must not** run inside standard Vercel request/response routes; they run inside **Inngest step functions** (Pillar 3).
-- **Encrypted Session & Credential Vault:**
-  - Never pass raw customer passwords or session cookies into LLM prompts or logs.
-  - Use Browserbase **Contexts** / Steel.dev **Persistent Profiles** (encrypted per `customerId` + `connectionId`) so a user logs in **once** via a live interactive handoff URL, and Kora reuses the authenticated session under their authority level.
-
-### Concrete Capabilities to Build
-1. **Bounded Action Grammar (`BrowserActionStep`):**
-   - `goto(url)`
-   - `act(instruction)` (Stagehand natural-language click/type/select, never brittle CSS-only selectors)
-   - `extract(schema)` (structured Zod JSON extraction from the live DOM)
-   - `screenshot(label)` (uploads PNG proof to Supabase Storage / signed URL)
-2. **Pre-Submit Safety Gate:**
-   - If the customer's authority level is `ask_before_acting` (Level 1), Kora fills out a portal form, captures a **pre-submit screenshot**, pauses the Inngest workflow (`step.waitForEvent`), and asks the customer to approve before clicking final **Submit / Pay / Send**.
-3. **Verifiable Proof:**
-   - Every browser run attaches `screenshotUrl`, `sessionUrl` (replay link), and extracted record IDs to `ProofArtifact` on the deliverable.
-
-### Verification Criteria
-- Kora navigates a real multi-page site, fills a test form or extracts a 10-row table into structured JSON, captures a screenshot, pauses for approval when required, and attaches the screenshot URL to `ProofArtifact`.
+- **`Outcome`** (`requests` evolved): `id`, `user_id`, `title`, `desired_result`, `context`, `status`, `priority`, `deadline`, `approval_policy`, `completion_criteria`, `escalation_rules`, `recommended_approach_id`, `next_action`, `owner`, `due_time`, `waiting_state`, `created_at`, `updated_at`, `completed_at`.
+- **`Approach`**: `id`, `outcome_id`, `title`, `description`, `what_it_does`, `what_it_automates`, `user_involvement`, `evidence` (source URL, source type, observed date, promotional vs. independent), `freshness`, `score_breakdown` (quality, fit, reliability, freshness, cost, effort, risk, reversibility, human attention, learnability), `risks`, `effort`, `reversibility`, `status` (`candidate | recommended | approved | rejected`).
+- **`ExecutionStep`**: `id`, `outcome_id`, `step_type`, `description`, `status` (`complete | in_progress | waiting_for_approval | blocked | needs_clarification`), `input_reference`, `output_reference`, `started_at`, `completed_at`, `error`.
+- **`Evidence`** (`ProofArtifact` evolved): `id`, `outcome_id`, `type`, `source_url`, `content_reference`, `verification_status`, `captured_at`.
+- **`Decision`**: `id`, `outcome_id`, `question`, `options`, `recommendation`, `user_choice`, `decided_at`.
+- **`LearningEvent`**: `id`, `outcome_id`, `event_type`, `observation`, `correction`, `created_at`.
 
 ---
 
-## 4. Pillar 2: Sandboxed Code & Data Runtime (E2B CodeAct)
+## 4. Reusable Outcome Primitives (First Focus: Persistent Follow-Through)
 
-### Why it matters
-Automation agencies constantly write small Python/Node scripts to clean messy CSVs, reconcile invoices, generate PDFs/spreadsheets, call arbitrary REST APIs, and transform data between tools. Next.js serverless functions cannot safely run dynamic code or heavy file processing.
-
-### Architecture
-- **Runtime:** **E2B** (`@e2b/code-interpreter` TypeScript SDK — isolated Firecracker microVMs; Hobby tier includes `$100` credit, $0/mo base, ~`$0.08–$0.17/hr` active compute, pause/resume support).
-- **New Module:** `src/lib/execution/sandbox.ts`
-- **Bounded CodeAct Loop (max 5 iterations):**
-  1. Kora writes a focused Python or TypeScript script inside the isolated E2B sandbox (with customer attachments or OAuth-fetched JSON mounted in `/workspace/input/`).
-  2. E2B executes the script and returns `stdout`, `stderr`, and generated output files in `/workspace/output/` (e.g., cleaned `.csv`, `.xlsx`, `.pdf`, `.json`).
-  3. If `stderr` occurs, Kora inspects the traceback and self-corrects (up to 2 retries) before failing honestly.
-  4. Generated files are uploaded to Supabase Storage and attached as downloadable **Deliverable Artifacts**.
-
-### Security Boundaries
-- **Zero Secret Leakage:** E2B sandboxes never receive raw OAuth refresh tokens, `SUPABASE_SERVICE_ROLE_KEY`, or other customers' data. Only scoped, task-specific input data is mounted.
-- **Hard Resource Limits:** 60-second per-command timeout, 5-minute max sandbox lifetime per task, auto-killed in `finally`.
-
-### Verification Criteria
-- Customer uploads a messy 50-row CSV (e.g., unformatted leads), asks Kora to deduplicate, normalize phone/emails, score priority, and return a clean CSV + summary table. Kora runs Python/pandas in E2B, verifies row counts in `stdout`, and delivers the downloadable file.
+Build around **8 horizontal outcome primitives** instead of vertical industry templates:
+1. **`Follow through` (First production-grade primitive):** Keep unfinished work moving across tools, people, and time until a terminal state (`completed`, `cancelled`, `declined`, `blocked_by_user`, `blocked_by_external`, `escalated`).
+2. **`Respond`:** Qualify incoming communication and prepare/send approved replies.
+3. **`Research`:** Collect and compare current evidence with freshness & source citations.
+4. **`Prepare`:** Turn a goal into ready-to-use deliverables and assets.
+5. **`Coordinate`:** Move people and systems together (scheduling, approvals).
+6. **`Monitor`:** Watch for changes, deadlines, or risks.
+7. **`Decide`:** Prepare an explainable recommendation.
+8. **`Deliver`:** Produce and verify a final artifact.
 
 ---
 
-## 5. Pillar 3: Native Real-Time App Triggers & Durable Loops
+## 5. The Three Autonomous Execution Pillars
 
-### Why it matters
-Right now Kora wakes up only when a user submits a request, sends an event to `/api/webhooks/inbound/[customerId]`, or once a day via `vercel.json`. Agencies and Zapier/n8n win because they react **within seconds** to events inside Gmail, Slack, HubSpot, Calendar, and Sheets.
+### Pillar A: Native Real-Time App Triggers & Durable Loops (Inngest + Composio)
+- **Composio Event Triggers (`POST /api/webhooks/composio`):** Programmatically register triggers (`GMAIL_NEW_GMAIL_MESSAGE`, `GOOGLECALENDAR_EVENT_CANCELED`, `HUBSPOT_CONTACT_CREATED`, etc.) when a user connects an app and puts Kora in charge of an outcome—with signature verification and idempotency.
+- **Inngest Durable Workflows (`/api/inngest`):** Run multi-step follow-through, OAuth, E2B, and Browser pipelines via `step.run()`, pause cleanly for human decisions via `step.waitForEvent("kora/approval.received")`, and run 15-minute monitoring sweeps without Vercel timeouts.
 
-### Architecture
-1. **Composio Event Triggers (`@composio/core`):**
-   - Add `POST /api/webhooks/composio` with `COMPOSIO_WEBHOOK_SECRET` signature verification and idempotency key deduplication.
-   - When a customer connects Gmail, Slack, Calendar, or HubSpot in `/app/connections` (or inline via JIT OAuth) and enables an ongoing responsibility, Kora programmatically calls `composio.triggers.create(customerId, triggerSlug)` (e.g., `GMAIL_NEW_GMAIL_MESSAGE`, `GOOGLECALENDAR_EVENT_CANCELED`, `HUBSPOT_CONTACT_CREATED`).
-2. **Inngest Durable Workflows (`/api/inngest`):**
-   - Offload both **Category A execution** and **Composio trigger handlers** to Inngest `step.run()` functions so multi-step browser + E2B + OAuth pipelines never hit Vercel's 10–60s serverless timeout.
-   - Use `step.waitForEvent("kora/approval.received", { timeout: "7d" })` for mid-execution human approvals (e.g., approving an outbound email, SMS, or portal submission).
-   - Add 15-minute Inngest cron schedules for connected-app health checks and stalled-lead recovery.
+### Pillar B: Sandboxed Code & Data Runtime (E2B CodeAct)
+- **New Module:** `src/lib/execution/sandbox.ts` using `@e2b/code-interpreter` (Firecracker microVMs; Hobby tier \$0/mo + \$100 credit).
+- **Use Cases:** Clean messy CSVs, reconcile invoices, generate formatted PDFs/spreadsheets, and run custom API glue scripts inside a bounded 5-step loop (60s per command, 5m max lifetime, zero raw secret exposure).
+- **Artifacts:** Generated files upload to Supabase Storage and attach as verifiable `Evidence`.
 
-### Verification Criteria
-- Connecting Gmail + enabling an ongoing enquiry responsibility automatically registers `GMAIL_NEW_GMAIL_MESSAGE`.
-- Sending a test email to that Gmail triggers `/api/webhooks/composio` -> dispatches an Inngest job -> qualifies the lead -> drafts a reply -> notifies the customer in `/app` within seconds.
+### Pillar C: Interactive Cloud Browser Control (Stagehand + Browserbase / Steel.dev)
+- **Upgrade `src/lib/integrations/browser.ts`:** Support `goto(url)`, `act(instruction)`, `extract(schema)`, and `screenshot(label)` with encrypted persistent browser profiles (`customerId` scoped) for portals without APIs.
+- **Pre-Submit Safety Gate:** Under *"Ask before sending"* (reversible-only auto-run), Kora fills portal forms, captures a **pre-submit screenshot**, pauses via Inngest `step.waitForEvent`, and submits only after user approval.
 
 ---
 
-## 6. Phased Implementation Roadmap
+## 6. Freshness, Evidence & Risk-Based Authority Rules
 
-| Phase | Scope | Key Files | Success Gate |
-| :--- | :--- | :--- | :--- |
-| **Phase 0 (Immediate)** | Verify current production build (`f2fd611`) with Manus QA + confirm Vercel env vars (`GEMINI_API_KEY`, `RESEND_API_KEY`, `COMPOSIO_API_KEY`, `CRON_SECRET`) | `.env` on Vercel | Category A research, Enquiries, Connections, Responsibilities all **PASS** live |
-| **Phase 1 (Weeks 1–2)** | **Durable Inngest Pipeline + Composio Real-Time Triggers** | `src/app/api/inngest/route.ts`, `src/app/api/webhooks/composio/route.ts`, `src/lib/integrations/oauth.ts` | Live Gmail/Slack event wakes Kora in <10s, pauses at approval, and completes without timeout |
-| **Phase 2 (Weeks 3–4)** | **E2B Sandboxed CodeAct Runtime** | `src/lib/execution/sandbox.ts`, `src/lib/workflows/engine.ts`, Supabase Storage bucket `deliverables` | Kora processes real uploaded CSV/JSON/PDF files via Python/Node and delivers verified output files |
-| **Phase 3 (Weeks 5–6)** | **Interactive Cloud Browser Runner (Stagehand + Browserbase/Steel)** | `src/lib/integrations/browser.ts`, `src/lib/workflows/engine.ts` | Kora navigates a real no-API portal, pauses with pre-submit screenshot if Level 1, and attaches proof |
-| **Phase 4 (Weeks 7–8)** | **Dogfooding & Commercial Rollout** | Stripe/Paystack live keys, `/founder` specialist completion flow | 1–3 real pilot businesses running ongoing retainers end-to-end |
+### Freshness & Evidence Rules
+Every researched approach or claim must record: `source_url`, `source_type` (`official_docs | pricing_page | practitioner_case | announcement | industry_report`), `observed_date`, `checked_at`, `what_it_supports`, `bias_type` (`promotional | independent | operational`), and `confidence`. Mark stale or weak evidence honestly.
+
+### Risk-Based Authority Rules
+- **Kora acts automatically when:** action is reversible, matches an approved rule, spends no money, makes no sensitive commitment, and fits a known routine pattern.
+- **Kora must ask when:** action is legally/financially/reputationally sensitive, situation is unusual, value is high, creates a public commitment, or preference is unclear.
 
 ---
 
-## 7. Commercial & Risk Guardrails
+## 7. Phased Product Roadmap (6 Stages)
 
-1. **Per-Task Cost Caps:** Track E2B compute seconds, Browserbase session minutes, and LLM token usage per `execution_run` so low-ticket tasks cannot silently burn margin.
-2. **Hard Approval Gates Stay Non-Negotiable:** No autonomous loop may send external emails/SMS, submit external portal forms, or trigger payments when `authorityLevel === "ask_before_acting"`.
-3. **Human Specialist Parity (`/founder`):** Whenever a browser login is blocked by CAPTCHA/2FA or an API fails repeatedly, Kora pauses cleanly, captures the exact blocker, and routes to `/founder` without faking completion.
+| Stage | Focus | Concrete Deliverables |
+| :--- | :--- | :--- |
+| **Stage 1: Fix & Verify Foundation (Now)** | Stabilize current production build (`95baaa6`+) | Confirm Gemini 2.5 fallback, Responsibilities form fix, first-name greeting, Category A completion, and Manus live QA pass |
+| **Stage 2: Approach Review** | Make Approach Review the core differentiator | Outcome Contract extractor, current-practice research with freshness metadata, 2–4 candidate approaches, explainable scoring, *"Run a limited pilot"*, and approval UI |
+| **Stage 3: Outcome Home & Mission Page** | Pure outcome language across UI | Outcome-status room (*Needs you*, *Kora is handling*, *Completed recently*, *Watching for changes*), composer *"What should be true when Kora is finished?"*, live Mission Page timeline, remove remaining config jargon |
+| **Stage 4: Persistent Follow-Through** | First production-grade primitive | `Outcome` + `ExecutionStep` tracking (`next_action`, `owner`, `due_time`, `waiting_state`), Composio real-time webhooks, Inngest durable loops, scheduled follow-ups, proof-of-work reports |
+| **Stage 5: E2B Sandbox + Cloud Browser + All 8 Primitives** | Full agency-grade hands | E2B `sandbox.ts` for scripts/files, Stagehand interactive browser + pre-submit screenshots, expand `Research`, `Prepare`, `Coordinate`, `Monitor`, `Decide`, `Deliver` |
+| **Stage 6: Performance Learning** | Self-improving outcomes | `LearningEvent` tracking, compare predicted vs. actual results, detect repeated failures, recommend process upgrades for user approval |
+
+---
+
+## 8. Definition of Done for First Complete Release
+
+The first release of this Outcome Engine is complete when a user can say:
+> *"Make sure every serious enquiry gets handled."*
+
+And Kora autonomously:
+1. Asks only the missing high-value questions.
+2. Researches current ways of handling the outcome (with source freshness).
+3. Presents 2+ candidate approaches and recommends one with clear trade-offs.
+4. Waits for approval (*Approve*, *Choose another*, *Pilot*, *Constrain*).
+5. Connects or configures the required source contextually.
+6. Handles routine cases automatically and escalates unusual/high-value ones.
+7. Follows up persistently on waiting conversations until terminal resolution.
+8. Verifies delivery/state changes and renders a full **Proof-of-Work** report.
+9. Recommends a process improvement when real-world evidence supports one.
